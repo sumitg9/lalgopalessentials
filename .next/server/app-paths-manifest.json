@@ -1,1 +1,8 @@
-{}
+{
+  "/units/page": "app/units/page.js",
+  "/pos/page": "app/pos/page.js",
+  "/inventory/page": "app/inventory/page.js",
+  "/barcode/page": "app/barcode/page.js",
+  "/products/[id]/page": "app/products/[id]/page.js",
+  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js"
+}

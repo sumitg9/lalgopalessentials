@@ -26,6 +26,11 @@ export function ProductFilters({
   const [showAdvanced, setShowAdvanced] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState(filters.search || "");
 
+  // Sync internal search term when external filters change (e.g. from URL query or Reset)
+  React.useEffect(() => {
+    setSearchTerm(filters.search || "");
+  }, [filters.search]);
+
   // Debounced search handling
   React.useEffect(() => {
     const handler = setTimeout(() => {

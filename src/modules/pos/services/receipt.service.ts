@@ -5,6 +5,7 @@ export interface ReceiptData {
   storeAddress?: string;
   storePhone?: string;
   gstNumber?: string;
+  enableGst?: boolean;
   orderNumber: string;
   createdAt: string;
   cashierName: string;
@@ -28,13 +29,17 @@ export interface ReceiptData {
   paidAmount: number;
   changeAmount: number;
   payments: { method: string; amount: number }[];
+  footerMessage?: string;
 }
 
 export class ReceiptService {
   /**
    * Generates printable thermal receipt HTML for 58mm / 80mm printers.
+   * Supports GST and Non-GST compliant bill formats based on store configuration.
    */
   static generateThermalReceiptHtml(data: ReceiptData, widthMm: 58 | 80 = 80): string {
+    const isGstEnabled = data.enableGst !== false && Boolean(data.gstNumber || data.taxTotal > 0);
+
     const itemsHtml = data.items
       .map(
         (item) => `
@@ -73,6 +78,7 @@ export class ReceiptService {
             .header { text-align: center; margin-bottom: 8px; }
             .store-title { font-size: 14px; font-weight: bold; text-transform: uppercase; }
             .store-info { font-size: 9px; color: #333; margin-top: 2px; }
+            .bill-type { font-size: 9px; font-weight: bold; text-transform: uppercase; margin-top: 3px; letter-spacing: 0.5px; }
             .divider { border-bottom: 1px dashed #000; margin: 6px 0; }
             .meta-info { font-size: 10px; margin-bottom: 6px; }
             table { width: 100%; border-collapse: collapse; margin: 4px 0; }
@@ -94,7 +100,8 @@ export class ReceiptService {
             <div class="store-title">${data.storeName}</div>
             ${data.storeAddress ? `<div class="store-info">${data.storeAddress}</div>` : ""}
             ${data.storePhone ? `<div class="store-info">Ph: ${data.storePhone}</div>` : ""}
-            ${data.gstNumber ? `<div class="store-info">GSTIN: ${data.gstNumber}</div>` : ""}
+            ${isGstEnabled && data.gstNumber ? `<div class="store-info">GSTIN: <strong>${data.gstNumber}</strong></div>` : ""}
+            <div class="bill-type">${isGstEnabled ? "TAX INVOICE (GST)" : "RETAIL SALE BILL"}</div>
           </div>
 
           <div class="divider"></div>
@@ -127,8 +134,8 @@ export class ReceiptService {
           <div class="totals-table">
             <div class="row"><span>Subtotal:</span><span>${formatCurrency(data.subtotal)}</span></div>
             ${data.discountTotal > 0 ? `<div class="row"><span>Discount:</span><span>-${formatCurrency(data.discountTotal)}</span></div>` : ""}
-            ${data.cgst > 0 ? `<div class="row"><span>CGST:</span><span>${formatCurrency(data.cgst)}</span></div>` : ""}
-            ${data.sgst > 0 ? `<div class="row"><span>SGST:</span><span>${formatCurrency(data.sgst)}</span></div>` : ""}
+            ${isGstEnabled && data.cgst > 0 ? `<div class="row"><span>CGST:</span><span>${formatCurrency(data.cgst)}</span></div>` : ""}
+            ${isGstEnabled && data.sgst > 0 ? `<div class="row"><span>SGST:</span><span>${formatCurrency(data.sgst)}</span></div>` : ""}
             ${data.roundOff !== 0 ? `<div class="row"><span>Round Off:</span><span>${data.roundOff > 0 ? "+" : ""}${formatCurrency(data.roundOff)}</span></div>` : ""}
             <div class="row grand-total"><span>GRAND TOTAL:</span><span>${formatCurrency(data.grandTotal)}</span></div>
           </div>
@@ -141,7 +148,7 @@ export class ReceiptService {
           <div class="divider"></div>
 
           <div class="footer">
-            <p style="font-weight: bold; margin: 2px 0;">THANK YOU FOR SHOPPING WITH US!</p>
+            <p style="font-weight: bold; margin: 2px 0;">${data.footerMessage || "THANK YOU FOR SHOPPING WITH US!"}</p>
             <p style="margin: 0;">Please visit again.</p>
           </div>
         </body>

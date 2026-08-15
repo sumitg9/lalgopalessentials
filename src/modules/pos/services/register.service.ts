@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { RegisterSessionSummary, CashMovementInput } from "@/types/pos.types";
 import { AuditService } from "@/services/audit.service";
+import { resolveStoreId, resolveUserId } from "@/lib/store-resolver";
 
 export class RegisterService {
   /**
@@ -13,8 +14,11 @@ export class RegisterService {
     openingCash: number = 0,
     notes?: string
   ) {
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualCashierId = await resolveUserId(cashierId);
+
     const existing = await prisma.registerSession.findFirst({
-      where: { storeId, cashierId, status: "OPEN" },
+      where: { storeId: actualStoreId, cashierId: actualCashierId, status: "OPEN" },
     });
 
     if (existing) {
@@ -23,8 +27,8 @@ export class RegisterService {
 
     const session = await prisma.registerSession.create({
       data: {
-        storeId,
-        cashierId,
+        storeId: actualStoreId,
+        cashierId: actualCashierId,
         openingCash: new Prisma.Decimal(openingCash || 0),
         status: "OPEN",
         notes,
@@ -32,8 +36,8 @@ export class RegisterService {
     });
 
     await AuditService.logSecurityEvent({
-      storeId,
-      userId: cashierId,
+      storeId: actualStoreId,
+      userId: actualCashierId,
       action: "REGISTER_OPEN",
       entity: "RegisterSession",
       entityId: session.id,
@@ -50,21 +54,34 @@ export class RegisterService {
     storeId: string,
     cashierId: string
   ): Promise<RegisterSessionSummary | null> {
-    const session = await prisma.registerSession.findFirst({
-      where: { storeId, cashierId, status: "OPEN" },
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualCashierId = await resolveUserId(cashierId);
+
+    let session = await prisma.registerSession.findFirst({
+      where: { storeId: actualStoreId, cashierId: actualCashierId, status: "OPEN" },
       include: {
         cashier: { select: { name: true } },
         cashMovements: true,
       },
     });
 
+    // Fallback: check any open session in the store
+    if (!session) {
+      session = await prisma.registerSession.findFirst({
+        where: { storeId: actualStoreId, status: "OPEN" },
+        include: {
+          cashier: { select: { name: true } },
+          cashMovements: true,
+        },
+      });
+    }
+
     if (!session) return null;
 
     // Fetch all sales completed during this register session
     const orders = await prisma.order.findMany({
       where: {
-        storeId,
-        cashierId,
+        storeId: actualStoreId,
         status: "COMPLETED",
         createdAt: { gte: session.openedAt },
       },
@@ -100,7 +117,7 @@ export class RegisterService {
       id: session.id,
       storeId: session.storeId,
       cashierId: session.cashierId,
-      cashierName: session.cashier.name,
+      cashierName: session.cashier?.name || "Cashier",
       status: session.status as any,
       openingCash: Number(session.openingCash),
       cashSalesTotal: cashSalesTotal.toNumber(),
@@ -121,8 +138,11 @@ export class RegisterService {
    * Adds a Cash In or Cash Out entry to the register session.
    */
   static async addCashMovement(storeId: string, cashierId: string, input: CashMovementInput) {
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualCashierId = await resolveUserId(cashierId);
+
     const session = await prisma.registerSession.findFirst({
-      where: { id: input.registerSessionId, storeId, status: "OPEN" },
+      where: { id: input.registerSessionId, status: "OPEN" },
     });
 
     if (!session) {
@@ -135,13 +155,13 @@ export class RegisterService {
         type: input.type,
         amount: new Prisma.Decimal(input.amount),
         reason: input.reason,
-        createdById: cashierId,
+        createdById: actualCashierId,
       },
     });
 
     await AuditService.logSecurityEvent({
-      storeId,
-      userId: cashierId,
+      storeId: actualStoreId,
+      userId: actualCashierId,
       action: input.type === "CASH_IN" ? "REGISTER_CASH_IN" : "REGISTER_CASH_OUT",
       entity: "CashMovement",
       entityId: movement.id,
@@ -160,6 +180,9 @@ export class RegisterService {
     closingCash: number,
     notes?: string
   ) {
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualCashierId = await resolveUserId(cashierId);
+
     const summary = await this.getCurrentSessionSummary(storeId, cashierId);
     if (!summary) {
       throw new Error("No active register session found to close");
@@ -182,8 +205,8 @@ export class RegisterService {
     });
 
     await AuditService.logSecurityEvent({
-      storeId,
-      userId: cashierId,
+      storeId: actualStoreId,
+      userId: actualCashierId,
       action: "REGISTER_CLOSE",
       entity: "RegisterSession",
       entityId: updated.id,

@@ -14,7 +14,7 @@ import { getStockStatus } from "../utils/stock-status";
 import { calculateWeightedAverageCost } from "../utils/cost-calculator";
 import { AuditService } from "@/services/audit.service";
 import { InventoryNotificationService } from "./inventory-notification.service";
-import { resolveStoreId } from "@/lib/store-resolver";
+import { resolveStoreId, resolveUserId } from "@/lib/store-resolver";
 
 export class InventoryService {
   /**
@@ -341,9 +341,10 @@ export class InventoryService {
    * Retrieves single product inventory stock balance for a store.
    */
   static async getProductStock(storeId: string, productId: string, variantId?: string) {
+    const actualStoreId = await resolveStoreId(storeId);
     const inv = await prisma.inventory.findFirst({
       where: {
-        storeId,
+        storeId: actualStoreId,
         productId,
         variantId: variantId || null,
       },
@@ -386,6 +387,9 @@ export class InventoryService {
       throw new Error("Quantity change cannot be zero");
     }
 
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualUserId = await resolveUserId(userId);
+
     // 1. Fetch Product and Unit validation
     const product = await prisma.product.findUnique({
       where: { id: productId },
@@ -408,7 +412,7 @@ export class InventoryService {
       const existingInv = await tx.inventory.findUnique({
         where: {
           storeId_productId_variantId: {
-            storeId,
+            storeId: actualStoreId,
             productId,
             variantId: variantId || (null as any),
           },
@@ -438,13 +442,13 @@ export class InventoryService {
       const updatedInv = await tx.inventory.upsert({
         where: {
           storeId_productId_variantId: {
-            storeId,
+            storeId: actualStoreId,
             productId,
             variantId: variantId || (null as any),
           },
         },
         create: {
-          storeId,
+          storeId: actualStoreId,
           productId,
           variantId: variantId || null,
           quantity: new Prisma.Decimal(newQty),
@@ -460,7 +464,7 @@ export class InventoryService {
       // Insert Immutable Stock Ledger Movement Entry
       const movement = await tx.inventoryTransaction.create({
         data: {
-          storeId,
+          storeId: actualStoreId,
           productId,
           variantId: variantId || null,
           type,
@@ -472,7 +476,7 @@ export class InventoryService {
           referenceId: referenceId || null,
           reason,
           notes,
-          createdById: userId,
+          createdById: actualUserId,
         },
       });
 

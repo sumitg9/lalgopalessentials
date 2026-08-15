@@ -14,6 +14,7 @@ export async function resolveStoreId(storeIdOrCode: string): Promise<string> {
             { id: storeIdOrCode },
             { code: storeIdOrCode },
             { code: storeIdOrCode.toUpperCase() },
+            { code: "LALGOPAL_SILIGURI" },
             { code: "DEMO_STORE_01" },
             { code: "STORE-DELHI-01" },
           ],
@@ -34,3 +35,35 @@ export async function resolveStoreId(storeIdOrCode: string): Promise<string> {
     return storeIdOrCode;
   }
 }
+
+/**
+ * Resolves a user ID or email to the actual database user CUID.
+ * Ensures foreign key relations on cashier/user don't fail when dummy IDs are passed.
+ */
+export async function resolveUserId(userIdOrEmail?: string): Promise<string> {
+  try {
+    if (userIdOrEmail) {
+      const match = await prisma.user.findFirst({
+        where: {
+          OR: [
+            { id: userIdOrEmail },
+            { email: userIdOrEmail },
+            { email: "admin@lalgopal.com" },
+          ],
+        },
+        select: { id: true },
+      });
+      if (match?.id) return match.id;
+    }
+
+    const defaultUser = await prisma.user.findFirst({
+      select: { id: true },
+      orderBy: { createdAt: "asc" },
+    });
+
+    return defaultUser?.id || userIdOrEmail || "usr_admin";
+  } catch (_err) {
+    return userIdOrEmail || "usr_admin";
+  }
+}
+

@@ -15,8 +15,31 @@ import { ProductExportService } from "@/modules/products/services/product-export
 import { ProductFilterParams, ProductListItem } from "@/types/product.types";
 import { PermissionGate } from "@/components/auth/PermissionGate";
 
+import { useSearchParams } from "next/navigation";
+
 export default function ProductsPage() {
-  const [filters, setFilters] = React.useState<ProductFilterParams>({ page: 1, pageSize: 10 });
+  return (
+    <React.Suspense fallback={<div className="p-8 text-center text-xs text-muted-foreground">Loading catalog...</div>}>
+      <ProductsContent />
+    </React.Suspense>
+  );
+}
+
+function ProductsContent() {
+  const searchParams = useSearchParams();
+  const urlSearch = searchParams?.get("search") || "";
+
+  const [filters, setFilters] = React.useState<ProductFilterParams>({
+    page: 1,
+    pageSize: 10,
+    search: urlSearch,
+  });
+
+  React.useEffect(() => {
+    if (urlSearch && urlSearch !== filters.search) {
+      setFilters((prev) => ({ ...prev, search: urlSearch, page: 1 }));
+    }
+  }, [urlSearch]);
   const [products, setProducts] = React.useState<ProductListItem[]>([]);
   const [total, setTotal] = React.useState(0);
   const [totalPages, setTotalPages] = React.useState(1);

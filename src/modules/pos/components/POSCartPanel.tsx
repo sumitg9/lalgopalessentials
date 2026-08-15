@@ -14,6 +14,7 @@ interface POSCartPanelProps {
   totals: POSCartTotals;
   customerName: string;
   cartDiscount: number;
+  enableGst?: boolean;
   onUpdateQuantity: (productId: string, variantId: string | null | undefined, qty: number) => void;
   onUpdateLineDiscount: (productId: string, variantId: string | null | undefined, discount: number) => void;
   onRemoveItem: (productId: string, variantId: string | null | undefined) => void;
@@ -29,6 +30,7 @@ export function POSCartPanel({
   totals,
   customerName,
   cartDiscount,
+  enableGst = true,
   onUpdateQuantity,
   onUpdateLineDiscount,
   onRemoveItem,
@@ -57,74 +59,75 @@ export function POSCartPanel({
           </div>
         </button>
 
-        <Badge variant="outline" className="font-mono text-[10px]">
-          {items.length} {items.length === 1 ? "Item" : "Items"}
-        </Badge>
+        <div className="flex items-center gap-1.5">
+          {!enableGst && (
+            <Badge variant="outline" className="text-[10px] bg-muted/50 border-muted text-muted-foreground">
+              Non-GST Bill
+            </Badge>
+          )}
+          <Badge variant="outline" className="font-mono text-[10px]">
+            {items.length} {items.length === 1 ? "Item" : "Items"}
+          </Badge>
+        </div>
       </div>
 
       {/* Cart Items List */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 divide-y divide-border/40">
+      <div className="flex-1 overflow-y-auto divide-y">
         {items.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-muted-foreground space-y-2">
-            <div className="h-12 w-12 rounded-full bg-muted/60 flex items-center justify-center">
+          <div className="h-full flex flex-col items-center justify-center p-6 text-center text-muted-foreground space-y-2">
+            <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
               <Tag className="h-6 w-6 text-muted-foreground/60" />
             </div>
-            <p className="text-xs font-medium">Cart is currently empty.</p>
-            <p className="text-[11px] text-muted-foreground">Scan a barcode or click a product to add to cart.</p>
+            <p className="text-xs font-semibold text-foreground">POS Terminal Cart is Empty</p>
+            <p className="text-[11px] text-muted-foreground">Scan product barcode or click catalog items to start billing.</p>
           </div>
         ) : (
           items.map((item) => (
-            <div key={`${item.productId}-${item.variantId || "default"}`} className="pt-2 first:pt-0 space-y-1.5">
+            <div key={`${item.productId}-${item.variantId || "base"}`} className="p-3 hover:bg-muted/30 transition-colors space-y-1.5 text-xs">
               <div className="flex items-start justify-between gap-2">
-                <div className="flex-1 min-w-0">
-                  <h4 className="text-xs font-bold text-foreground truncate">{item.productName}</h4>
-                  <p className="text-[11px] font-mono text-muted-foreground">
-                    {item.sku} • {formatCurrency(item.unitPrice)} / {item.unitName}
-                  </p>
+                <div className="min-w-0 flex-1">
+                  <h4 className="font-bold text-foreground leading-tight truncate">{item.productName}</h4>
+                  <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5">
+                    <span className="font-mono">SKU: {item.sku}</span>
+                    {enableGst && item.taxRate > 0 && <Badge variant="outline" className="text-[9px] px-1 py-0">{item.taxRate}% GST</Badge>}
+                  </div>
                 </div>
+
                 <button
+                  type="button"
                   onClick={() => onRemoveItem(item.productId, item.variantId)}
-                  className="text-muted-foreground hover:text-red-500 transition-colors p-1"
+                  className="text-muted-foreground hover:text-red-500 p-1"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                {/* Quantity Controls */}
-                <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-0.5 border">
+                <div className="flex items-center gap-1 bg-muted/60 rounded-lg p-0.5 border">
                   <button
+                    type="button"
                     onClick={() => onUpdateQuantity(item.productId, item.variantId, item.quantity - 1)}
-                    className="h-6 w-6 rounded flex items-center justify-center hover:bg-background transition-colors text-foreground"
+                    className="h-6 w-6 flex items-center justify-center rounded hover:bg-background text-foreground"
                   >
                     <Minus className="h-3 w-3" />
                   </button>
-
-                  <Input
-                    type="number"
-                    step={item.decimalAllowed ? "0.1" : "1"}
-                    value={item.quantity}
-                    onChange={(e) => onUpdateQuantity(item.productId, item.variantId, parseFloat(e.target.value) || 0)}
-                    className="h-6 w-12 text-center text-xs font-bold font-mono p-0 border-0 bg-transparent focus-visible:ring-0"
-                  />
-
+                  <span className="font-bold font-mono px-2 text-xs">{item.quantity}</span>
                   <button
+                    type="button"
                     onClick={() => onUpdateQuantity(item.productId, item.variantId, item.quantity + 1)}
-                    className="h-6 w-6 rounded flex items-center justify-center hover:bg-background transition-colors text-foreground"
+                    className="h-6 w-6 flex items-center justify-center rounded hover:bg-background text-foreground"
                   >
                     <Plus className="h-3 w-3" />
                   </button>
                 </div>
 
                 <div className="text-right">
-                  <div className="text-xs font-extrabold text-emerald-600">
+                  <span className="text-xs font-bold text-foreground font-mono block">
                     {formatCurrency((item.unitPrice - item.lineDiscount) * item.quantity)}
-                  </div>
-                  {item.lineDiscount > 0 && (
-                    <div className="text-[10px] text-muted-foreground line-through">
-                      {formatCurrency(item.unitPrice * item.quantity)}
-                    </div>
-                  )}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">
+                    @{formatCurrency(item.unitPrice)} / {item.unitName}
+                  </span>
                 </div>
               </div>
             </div>
@@ -167,10 +170,12 @@ export function POSCartPanel({
             </div>
           )}
 
-          <div className="flex justify-between text-muted-foreground">
-            <span>GST Tax:</span>
-            <span className="font-semibold text-foreground">{formatCurrency(totals.taxTotal)}</span>
-          </div>
+          {enableGst && totals.taxTotal > 0 && (
+            <div className="flex justify-between text-muted-foreground">
+              <span>GST Tax (CGST+SGST):</span>
+              <span className="font-semibold text-foreground">{formatCurrency(totals.taxTotal)}</span>
+            </div>
+          )}
 
           {totals.roundOff !== 0 && (
             <div className="flex justify-between text-muted-foreground text-[11px]">

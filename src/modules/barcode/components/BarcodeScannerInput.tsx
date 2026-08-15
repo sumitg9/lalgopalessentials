@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { BarcodeScanResult } from "@/types/barcode.types";
-import { BarcodeService } from "../services/barcode.service";
+import { resolveBarcodeAction } from "../actions/barcode.actions";
 import { useBarcodeScanner } from "../hooks/use-barcode-scanner";
 import { formatCurrency } from "@/lib/utils";
 
@@ -43,7 +43,7 @@ export function BarcodeScannerInput({
       if (!code.trim()) return;
       setIsResolving(true);
       try {
-        const res = await BarcodeService.resolveBarcode(code.trim(), storeId, source);
+        const res = await resolveBarcodeAction(code.trim(), storeId, source);
         setScanResult(res);
 
         if (res.status === "FOUND" && res.product && onAddProductDirectly) {

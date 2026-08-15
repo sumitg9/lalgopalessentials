@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RegisterSessionSummary } from "@/types/pos.types";
-import { RegisterService } from "../services/register.service";
+import { openRegisterAction, closeRegisterAction, addCashMovementAction } from "../actions/pos.actions";
 import { formatCurrency } from "@/lib/utils";
 
 interface RegisterSessionModalProps {
@@ -41,13 +41,13 @@ export function RegisterSessionModal({
 
   const handleOpenRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    await RegisterService.openRegister(storeId, cashierId, openingCash);
+    await openRegisterAction(storeId, cashierId, openingCash);
     onRefreshSession();
   };
 
   const handleCloseRegister = async () => {
     if (confirm("Are you sure you want to close the current register session?")) {
-      await RegisterService.closeRegister(storeId, cashierId, closingCash);
+      await closeRegisterAction(storeId, cashierId, closingCash);
       onRefreshSession();
       onOpenChange(false);
     }
@@ -56,7 +56,7 @@ export function RegisterSessionModal({
   const handleAddMovement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sessionSummary || !movementReason.trim()) return;
-    await RegisterService.addCashMovement(storeId, cashierId, {
+    await addCashMovementAction(storeId, cashierId, {
       registerSessionId: sessionSummary.id,
       type: movementType,
       amount: movementAmount,

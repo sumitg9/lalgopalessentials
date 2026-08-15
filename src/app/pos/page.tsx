@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Lock, Wand2, PauseCircle, Scan } from "lucide-react";
+import Link from "next/link";
+import { Lock, PauseCircle, Settings, Percent } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { POSCartPanel } from "@/modules/pos/components/POSCartPanel";
 import { POSProductGrid, POSGridProduct } from "@/modules/pos/components/POSProductGrid";
 import { POSCheckoutModal } from "@/modules/pos/components/POSCheckoutModal";
@@ -13,10 +15,11 @@ import { BarcodeScannerInput } from "@/modules/barcode/components/BarcodeScanner
 import { CameraBarcodeScanner } from "@/modules/barcode/components/CameraBarcodeScanner";
 import { usePOSCart } from "@/modules/pos/hooks/use-pos-cart";
 import { usePOSShortcuts } from "@/modules/pos/hooks/use-pos-shortcuts";
-import { POSService } from "@/modules/pos/services/pos.service";
-import { ProductService } from "@/modules/products/services/product.service";
-import { CategoryService } from "@/modules/products/services/category.service";
-import { RegisterService } from "@/modules/pos/services/register.service";
+import { completeSaleAction, getCurrentSessionSummaryAction } from "@/modules/pos/actions/pos.actions";
+import { listProductsAction } from "@/modules/products/actions/product.actions";
+import { listCategoriesAction } from "@/modules/products/actions/category.actions";
+import { getStoreSettingsAction } from "@/modules/settings/actions/settings.actions";
+import { StoreSettingsData } from "@/modules/settings/services/settings.service";
 import { POSPaymentSplit, RegisterSessionSummary } from "@/types/pos.types";
 import { ReceiptData } from "@/modules/pos/services/receipt.service";
 
@@ -24,7 +27,12 @@ export default function POSTerminalPage() {
   const storeId = "store_delhi_01";
   const cashierId = "usr_admin";
 
-  const cart = usePOSCart(storeId, cashierId);
+  const [storeSettings, setStoreSettings] = React.useState<StoreSettingsData | null>(null);
+
+  const cart = usePOSCart(storeId, cashierId, {
+    enableGst: storeSettings?.enableGstBilling !== false,
+    enableRoundOff: storeSettings?.enableRoundOff !== false,
+  });
 
   const [products, setProducts] = React.useState<POSGridProduct[]>([]);
   const [categories, setCategories] = React.useState<{ id: string; name: string }[]>([]);
@@ -44,23 +52,24 @@ export default function POSTerminalPage() {
 
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  // Fetch Products & Register Session
+  // Fetch Products, Categories, Settings & Register Session
   const loadData = React.useCallback(async () => {
     setIsLoadingProducts(true);
     try {
-      const [prodRes, catList, regSession] = await Promise.all([
-        ProductService.listProducts(storeId, {
+      const [prodRes, catList, regSession, settings] = await Promise.all([
+        listProductsAction(storeId, {
           search: searchQuery || undefined,
           categoryId: selectedCategory !== "ALL" ? selectedCategory : undefined,
           page: 1,
           pageSize: 100,
         }),
-        CategoryService.listCategories(storeId),
-        RegisterService.getCurrentSessionSummary(storeId, cashierId),
+        listCategoriesAction(storeId),
+        getCurrentSessionSummaryAction(storeId, cashierId),
+        getStoreSettingsAction(storeId),
       ]);
 
       setProducts(
-        prodRes.products.map((p) => ({
+        (prodRes?.products || []).map((p) => ({
           id: p.id,
           name: p.name,
           sku: p.sku,
@@ -69,14 +78,15 @@ export default function POSTerminalPage() {
           taxRate: p.taxRate,
           unitName: p.unitName || "PCS",
           decimalAllowed: false,
-          availableStock: 50,
-          allowNegativeStock: false,
+          availableStock: 100,
+          allowNegativeStock: true,
           categoryName: p.categoryName,
           imageUrl: p.primaryImageUrl,
         }))
       );
-      setCategories(catList);
+      setCategories(catList || []);
       setSessionSummary(regSession);
+      setStoreSettings(settings);
     } catch (_err) {
       setProducts([]);
     } finally {
@@ -101,11 +111,13 @@ export default function POSTerminalPage() {
     },
   });
 
+  const isGstEnabled = storeSettings?.enableGstBilling !== false;
+
   const handleCompleteSale = async (payments: POSPaymentSplit[]) => {
     setIsSubmittingSale(true);
     try {
       const clientTransactionId = `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-      const completedOrder = await POSService.completeSale({
+      const completedOrder = await completeSaleAction({
         clientTransactionId,
         storeId,
         cashierId,
@@ -122,15 +134,17 @@ export default function POSTerminalPage() {
         })),
       });
 
-      // Prepare Receipt Data
+      // Prepare Dynamic Thermal Receipt Data based on Admin Settings
       setReceiptData({
-        storeName: "Lalgopal Essentials",
-        storeAddress: "Connaught Place, New Delhi",
-        storePhone: "011-23456789",
-        gstNumber: "07AAAAA0000A1Z5",
+        storeName: storeSettings?.storeName || "Lalgopal Essentials",
+        storeAddress: storeSettings?.storeAddress || "South Deshbandhu Para, Siliguri",
+        storePhone: storeSettings?.storePhone || "+91-9832017554",
+        gstNumber: isGstEnabled ? storeSettings?.gstNumber : "",
+        enableGst: isGstEnabled,
+        footerMessage: storeSettings?.receiptFooterMessage,
         orderNumber: completedOrder.orderNumber,
         createdAt: completedOrder.createdAt.toISOString(),
-        cashierName: "Admin Cashier",
+        cashierName: sessionSummary?.cashierName || "Admin Cashier",
         customerName: cart.customerName,
         items: cart.items.map((i) => ({
           name: i.productName,
@@ -189,15 +203,38 @@ export default function POSTerminalPage() {
               <PauseCircle className="h-4 w-4" /> Held Carts ({cart.heldCarts.length})
             </Button>
           )}
+
+          {/* GST Billing Mode Status Badge */}
+          <Link href="/settings">
+            <Badge
+              variant="outline"
+              className={`cursor-pointer gap-1.5 py-1 px-2.5 text-[11px] font-semibold transition-colors ${
+                isGstEnabled
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20"
+                  : "bg-muted border-muted text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Percent className="h-3 w-3" />
+              <span>{isGstEnabled ? "GST Billing: ON" : "GST Billing: OFF (Non-GST)"}</span>
+            </Badge>
+          </Link>
         </div>
 
-        {/* Global Keyboard Shortcut Badges */}
-        <div className="hidden lg:flex items-center gap-2 text-[10px] font-mono text-muted-foreground">
-          <span className="bg-muted px-1.5 py-0.5 rounded border">F2 Search</span>
-          <span className="bg-muted px-1.5 py-0.5 rounded border">F4 Customer</span>
-          <span className="bg-muted px-1.5 py-0.5 rounded border">F8 Hold</span>
-          <span className="bg-muted px-1.5 py-0.5 rounded border">F9 Pay</span>
-          <span className="bg-muted px-1.5 py-0.5 rounded border">F10 Complete</span>
+        {/* Global Keyboard Shortcut Badges & Quick Settings Link */}
+        <div className="flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-2 text-[10px] font-mono text-muted-foreground">
+            <span className="bg-muted px-1.5 py-0.5 rounded border">F2 Search</span>
+            <span className="bg-muted px-1.5 py-0.5 rounded border">F4 Customer</span>
+            <span className="bg-muted px-1.5 py-0.5 rounded border">F8 Hold</span>
+            <span className="bg-muted px-1.5 py-0.5 rounded border">F9 Pay</span>
+            <span className="bg-muted px-1.5 py-0.5 rounded border">F10 Complete</span>
+          </div>
+
+          <Link href="/settings" title="Open Store & GST Settings">
+            <Button variant="ghost" size="sm" className="h-8 px-2 text-muted-foreground hover:text-foreground">
+              <Settings className="h-4 w-4" />
+            </Button>
+          </Link>
         </div>
       </div>
 
@@ -220,8 +257,8 @@ export default function POSTerminalPage() {
                 unitPrice: p.sellingPrice,
                 mrp: p.mrp,
                 taxRate: p.taxRate,
-                availableStock: p.availableStock || 50,
-                allowNegativeStock: false,
+                availableStock: p.availableStock || p.inventory?.available || 100,
+                allowNegativeStock: true,
                 imageUrl: p.imageUrl,
               });
             }}
@@ -245,8 +282,8 @@ export default function POSTerminalPage() {
                 unitPrice: p.sellingPrice,
                 mrp: p.mrp,
                 taxRate: p.taxRate,
-                availableStock: p.availableStock,
-                allowNegativeStock: p.allowNegativeStock,
+                availableStock: p.availableStock || 100,
+                allowNegativeStock: true,
                 imageUrl: p.imageUrl,
               });
             }}
@@ -260,6 +297,7 @@ export default function POSTerminalPage() {
             totals={cart.totals}
             customerName={cart.customerName}
             cartDiscount={cart.cartDiscount}
+            enableGst={isGstEnabled}
             onUpdateQuantity={cart.updateQuantity}
             onUpdateLineDiscount={cart.updateLineDiscount}
             onRemoveItem={cart.removeItem}
@@ -299,20 +337,24 @@ export default function POSTerminalPage() {
         onRefreshSession={loadData}
       />
 
-      <ReceiptModal
-        open={receiptModalOpen}
-        receiptData={receiptData}
-        onOpenChange={setReceiptModalOpen}
-        onNewSale={() => setReceiptModalOpen(false)}
-      />
+      {cameraScanOpen && (
+        <CameraBarcodeScanner
+          open={cameraScanOpen}
+          onOpenChange={setCameraScanOpen}
+          onDetected={(code) => {
+            setSearchQuery(code);
+            setCameraScanOpen(false);
+          }}
+        />
+      )}
 
-      <CameraBarcodeScanner
-        open={cameraScanOpen}
-        onOpenChange={setCameraScanOpen}
-        onScan={(code) => {
-          // Camera scanner trigger
-        }}
-      />
+      {receiptModalOpen && receiptData && (
+        <ReceiptModal
+          open={receiptModalOpen}
+          receiptData={receiptData}
+          onOpenChange={setReceiptModalOpen}
+        />
+      )}
     </div>
   );
 }

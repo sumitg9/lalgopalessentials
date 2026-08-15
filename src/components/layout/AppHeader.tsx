@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import {
   Search,
@@ -12,6 +13,10 @@ import {
   CheckCircle2,
   LogOut,
   X,
+  Package,
+  Barcode,
+  Tag,
+  ArrowRight,
 } from "lucide-react";
 import { AppBreadcrumbs } from "./AppBreadcrumbs";
 import { StoreSwitcher } from "./StoreSwitcher";
@@ -20,13 +25,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { isFeatureEnabled } from "@/lib/feature-flags";
-import { SearchService, SearchResultItem } from "@/services/search.service";
+import { searchGlobalAction } from "@/actions/search.actions";
+import { SearchResultItem } from "@/services/search.service";
 
 interface AppHeaderProps {
   onToggleMobileSidebar?: () => void;
 }
 
 export function AppHeader({ onToggleMobileSidebar }: AppHeaderProps) {
+  const router = useRouter();
   const { data: session } = useSession();
   const isPosEnabled = isFeatureEnabled("pos");
 
@@ -41,18 +48,49 @@ export function AppHeader({ onToggleMobileSidebar }: AppHeaderProps) {
   const [searchOpen, setSearchOpen] = React.useState(false);
 
   React.useEffect(() => {
-    if (searchQuery.trim().length >= 2) {
-      setIsSearching(true);
-      SearchService.searchGlobal(searchQuery).then((results) => {
-        setSearchResults(results);
-        setIsSearching(false);
-        setSearchOpen(true);
-      });
-    } else {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
       setSearchResults([]);
       setSearchOpen(false);
+      setIsSearching(false);
+      return;
     }
+
+    setIsSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchGlobalAction(trimmed);
+        setSearchResults(results);
+        setSearchOpen(true);
+      } catch (err) {
+        console.error("Global search error:", err);
+      } finally {
+        setIsSearching(false);
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && searchQuery.trim()) {
+      setSearchOpen(false);
+      router.push(`/products?search=${encodeURIComponent(searchQuery.trim())}`);
+    } else if (e.key === "Escape") {
+      setSearchOpen(false);
+    }
+  };
+
+  const getCategoryIcon = (category: string) => {
+    switch (category) {
+      case "Barcodes":
+        return <Barcode className="h-3.5 w-3.5 text-blue-500 shrink-0" />;
+      case "SKUs":
+        return <Tag className="h-3.5 w-3.5 text-amber-500 shrink-0" />;
+      default:
+        return <Package className="h-3.5 w-3.5 text-emerald-500 shrink-0" />;
+    }
+  };
 
   return (
     <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b bg-card/85 px-6 backdrop-blur-md">
@@ -71,60 +109,102 @@ export function AppHeader({ onToggleMobileSidebar }: AppHeaderProps) {
       </div>
 
       {/* Center: Global Search */}
-      <div className="hidden lg:flex items-center max-w-md w-full mx-4 relative">
+      {/* <div className="hidden lg:flex items-center max-w-md w-full mx-4 relative">
         <div className="relative w-full">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
-            placeholder="Search products, SKUs, barcodes, customers, orders..."
+            placeholder="Search products, SKUs, barcodes... (Press Enter to view catalog)"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onFocus={() => {
+              if (searchQuery.trim().length >= 2 && searchResults.length > 0) {
+                setSearchOpen(true);
+              }
+            }}
+            onKeyDown={handleKeyDown}
             className="pl-9 pr-8 bg-muted/40 border-muted focus:bg-background transition-colors h-9 text-xs"
           />
           {searchQuery && (
             <button
-              onClick={() => setSearchQuery("")}
+              onClick={() => {
+                setSearchQuery("");
+                setSearchOpen(false);
+              }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           )}
-        </div>
+        </div> */}
 
-        {/* Global Search Results Overlay */}
-        {searchOpen && (
+      {/* Global Search Results Overlay */}
+      {/* {searchOpen && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setSearchOpen(false)} />
             <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border bg-card p-3 shadow-2xl animate-in zoom-in-95 duration-150">
-              <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-                Search Results ({searchResults.length})
+              <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">
+                <span>Search Results ({searchResults.length})</span>
+                {isSearching && <span className="text-emerald-600 animate-pulse text-[10px] lowercase font-normal">searching...</span>}
               </div>
-              {isSearching ? (
-                <p className="text-xs text-muted-foreground py-4 text-center">Searching catalog...</p>
+
+              {isSearching && searchResults.length === 0 ? (
+                <p className="text-xs text-muted-foreground py-4 text-center">Searching catalog & database...</p>
               ) : searchResults.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-4 text-center">No items found matching "{searchQuery}"</p>
+                <div className="py-4 text-center space-y-2">
+                  <p className="text-xs text-muted-foreground">No items found matching "{searchQuery}"</p>
+                  <Link
+                    href={`/products?search=${encodeURIComponent(searchQuery.trim())}`}
+                    onClick={() => setSearchOpen(false)}
+                    className="inline-flex items-center gap-1 text-xs text-emerald-600 hover:underline font-medium"
+                  >
+                    Open Product Table search <ArrowRight className="h-3 w-3" />
+                  </Link>
+                </div>
               ) : (
-                <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                <div className="space-y-1 max-h-72 overflow-y-auto">
                   {searchResults.map((item) => (
                     <Link
                       key={item.id}
                       href={item.href}
                       onClick={() => setSearchOpen(false)}
-                      className="flex items-center justify-between p-2 rounded-lg hover:bg-muted transition-colors text-xs"
+                      className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/70 transition-colors text-xs group"
                     >
-                      <div>
-                        <p className="font-semibold text-foreground">{item.title}</p>
-                        <p className="text-[11px] text-muted-foreground">{item.subtitle}</p>
+                      <div className="flex items-start gap-2.5 min-w-0 pr-2">
+                        <div className="mt-0.5">{getCategoryIcon(item.category)}</div>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-foreground truncate group-hover:text-emerald-600 transition-colors">
+                            {item.title}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground truncate">{item.subtitle}</p>
+                        </div>
                       </div>
-                      {item.badge && <Badge variant="success" className="text-[10px]">{item.badge}</Badge>}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {item.badge && (
+                          <Badge variant="outline" className="text-[10px] font-semibold border-emerald-200 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/20">
+                            {item.badge}
+                          </Badge>
+                        )}
+                      </div>
                     </Link>
                   ))}
+
+                  <div className="border-t pt-2 mt-2">
+                    <Link
+                      href={`/products?search=${encodeURIComponent(searchQuery.trim())}`}
+                      onClick={() => setSearchOpen(false)}
+                      className="flex items-center justify-center gap-1.5 py-1.5 px-2 text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 rounded-md transition-colors"
+                    >
+                      View all results in Product Catalog Table
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 </div>
               )}
             </div>
           </>
         )}
-      </div>
+      </div> */}
 
       {/* Right: POS Launch, Notifications & Profile User Menu */}
       <div className="flex items-center space-x-3">

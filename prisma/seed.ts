@@ -10,27 +10,37 @@ function hashPassword(password: string): string {
 async function main() {
   console.log("🌱 Starting Lalgopal Essentials Phase 1 Database Seeding...");
 
-  // 1. Create Demo Store
+  // 1. Create Primary Store
   const store = await prisma.store.upsert({
     where: { code: "DEMO_STORE_01" },
-    update: {},
-    create: {
-      name: "Demo Departmental Store",
-      code: "DEMO_STORE_01",
-      email: "store@lalgopal.com",
-      phone: "+91 98765 43210",
-      address: "123 Market Road, Central Plaza",
-      city: "New Delhi",
-      state: "Delhi",
+    update: {
+      name: "Lalgopal Essentials",
+      email: "admin@lalgopal.com",
+      phone: "9832017554",
+      address: "South Deshbandhu Para, Siliguri",
+      city: "Siliguri",
+      state: "West Bengal",
       country: "India",
-      postalCode: "110001",
-      gstNumber: "07AAAAA0000A1Z5",
+      postalCode: "734004",
+      gstNumber: "",
+    },
+    create: {
+      name: "Lalgopal Essentials",
+      code: "DEMO_STORE_01",
+      email: "admin@lalgopal.com",
+      phone: "9832017554",
+      address: "South Deshbandhu Para, Siliguri",
+      city: "Siliguri",
+      state: "West Bengal",
+      country: "India",
+      postalCode: "734004",
+      gstNumber: "",
       currency: "INR",
       timezone: "Asia/Kolkata",
       isActive: true,
     },
   });
-  console.log(`✅ Demo Store ready: ${store.name} (${store.id})`);
+  console.log(`✅ Primary Store ready: ${store.name} (${store.id})`);
 
   // 2. Create Roles
   const rolesData = [

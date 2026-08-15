@@ -1,12 +1,22 @@
-import { ModulePlaceholder } from "@/components/layout/ModulePlaceholder";
+import * as React from "react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { StoreSettingsForm } from "@/modules/settings/components/StoreSettingsForm";
+import { getStoreSettingsAction } from "@/modules/settings/actions/settings.actions";
 
-export default function SettingsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function SettingsPage() {
+  const storeId = "store_delhi_01";
+  const settings = await getStoreSettingsAction(storeId);
+
   return (
-    <ModulePlaceholder
-      moduleName="Store Settings & Configuration"
-      moduleCode="settings"
-      description="Configure store profile, currency format, receipt layout, tax rules, and feature toggles."
-      nextPhaseText="Complete Store Configuration will be available in Phase 12."
-    />
+    <div className="space-y-6 max-w-5xl mx-auto pb-12">
+      <PageHeader
+        title="Store & GST Billing Settings"
+        description="Configure GST billing mode, tax rates, store profile, and POS receipt layout"
+      />
+
+      <StoreSettingsForm initialSettings={settings} />
+    </div>
   );
 }

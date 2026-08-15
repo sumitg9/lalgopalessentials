@@ -67,9 +67,9 @@ export class PDFInvoiceService {
           <table class="header-table">
             <tr>
               <td>
-                <div class="store-title">${order.storeName}</div>
-                <div>${order.storeAddress || "Connaught Place, New Delhi"}</div>
-                <div>Ph: ${order.storePhone || "011-23456789"} | GSTIN: ${order.storeGst || "07AAAAA0000A1Z5"}</div>
+                <div class="store-title">${order.storeName || "Lalgopal Essentials"}</div>
+                <div>${order.storeAddress || "South Deshbandhu Para, Siliguri"}</div>
+                <div>Ph: ${order.storePhone || "9832017554"}${order.storeGst ? ` | GSTIN: ${order.storeGst}` : ""}</div>
               </td>
               <td class="invoice-title">
                 TAX INVOICE

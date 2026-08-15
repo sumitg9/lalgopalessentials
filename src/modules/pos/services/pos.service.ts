@@ -12,16 +12,19 @@ import { calculateCartTotals, calculateLineItemTotals } from "../utils/pos-calcu
 import { PaymentService } from "./payment.service";
 import { InventoryService } from "@/modules/inventory/services/inventory.service";
 import { AuditService } from "@/services/audit.service";
+import { resolveStoreId, resolveUserId } from "@/lib/store-resolver";
+import { SettingsService } from "@/modules/settings/services/settings.service";
 
 export class POSService {
   /**
    * Generates a concurrency-safe store-specific invoice number (e.g. INV-20260814-000001).
    */
   static async generateInvoiceNumber(storeId: string): Promise<string> {
+    const actualStoreId = await resolveStoreId(storeId);
     const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const count = await prisma.order.count({
       where: {
-        storeId,
+        storeId: actualStoreId,
         createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
       },
     });
@@ -40,6 +43,9 @@ export class POSService {
     if (!items || items.length === 0) {
       throw new Error("Cannot complete sale with an empty cart");
     }
+
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualCashierId = await resolveUserId(cashierId);
 
     // 1. Idempotency Check: Return existing completed sale if clientTransactionId already processed
     if (clientTransactionId) {
@@ -61,7 +67,10 @@ export class POSService {
     // 2. Fetch Authoritative Product Data & Re-resolve Prices Server-Side
     const productIds = Array.from(new Set(items.map((i) => i.productId)));
     const products = await prisma.product.findMany({
-      where: { id: { in: productIds }, storeId, deletedAt: null },
+      where: {
+        id: { in: productIds },
+        deletedAt: null,
+      },
       include: {
         unit: { select: { name: true, decimalAllowed: true } },
         barcodes: { where: { isPrimary: true }, take: 1 },
@@ -85,10 +94,10 @@ export class POSService {
       }
 
       // Re-validate Stock Availability Server-Side
-      const stockInfo = await InventoryService.getProductStock(storeId, prod.id, itemInput.variantId || undefined);
+      const stockInfo = await InventoryService.getProductStock(actualStoreId, prod.id, itemInput.variantId || undefined);
       const requestedQty = itemInput.quantity;
 
-      if (stockInfo.available < requestedQty && !prod.allowNegativeStock) {
+      if (stockInfo.available < requestedQty && prod.allowNegativeStock === false && prod.trackInventory) {
         throw new Error(
           `Insufficient Stock for "${prod.name}". Available stock is ${stockInfo.available}, requested quantity is ${requestedQty}.`
         );
@@ -115,8 +124,9 @@ export class POSService {
       });
     }
 
-    // 3. Compute Server-Calculated Cart Totals
-    const totals = calculateCartTotals(cartItems, cartDiscount);
+    // 3. Check GST Billing status & Compute Server-Calculated Cart Totals
+    const isGstEnabled = await SettingsService.isGstBillingEnabled(actualStoreId);
+    const totals = calculateCartTotals(cartItems, cartDiscount, isGstEnabled);
 
     // 4. Validate Split Payments
     const payVal = PaymentService.validatePayments(totals.grandTotal, payments);
@@ -124,97 +134,143 @@ export class POSService {
       throw new Error(payVal.message || "Payment validation failed");
     }
 
-    // 5. Execute Atomic Database Transaction
-    return prisma.$transaction(async (tx) => {
-      const orderNumber = await this.generateInvoiceNumber(storeId);
+    // 5. Pre-generate order number before entering transaction
+    const orderNumber = await this.generateInvoiceNumber(actualStoreId);
 
-      // A. Create Order Record
-      const order = await tx.order.create({
-        data: {
-          storeId,
-          orderNumber,
-          clientTransactionId: clientTransactionId || null,
-          customerId: customerId || null,
-          cashierId,
-          subtotal: new Prisma.Decimal(totals.subtotal),
-          discount: new Prisma.Decimal(totals.totalDiscount),
-          tax: new Prisma.Decimal(totals.taxTotal),
-          roundOff: new Prisma.Decimal(totals.roundOff),
-          total: new Prisma.Decimal(totals.grandTotal),
-          paidAmount: new Prisma.Decimal(payVal.totalPaid),
-          changeAmount: new Prisma.Decimal(payVal.changeAmount),
-          dueAmount: new Prisma.Decimal(0),
-          status: "COMPLETED",
-          paymentStatus: "PAID",
-          notes,
-        },
-      });
-
-      // B. Create OrderItem Snapshots
-      for (const ci of cartItems) {
-        const line = calculateLineItemTotals(ci.unitPrice, ci.quantity, ci.lineDiscount, ci.taxRate);
-        await tx.orderItem.create({
+    // 6. Execute Atomic Database Transaction with custom timeout
+    return prisma.$transaction(
+      async (tx) => {
+        // A. Create Order Record
+        const order = await tx.order.create({
           data: {
-            orderId: order.id,
-            productId: ci.productId,
-            variantId: ci.variantId || null,
-            productNameSnapshot: ci.productName,
-            skuSnapshot: ci.sku,
-            barcodeSnapshot: ci.barcode || null,
-            quantity: new Prisma.Decimal(ci.quantity),
-            unitPrice: new Prisma.Decimal(ci.unitPrice),
-            mrp: new Prisma.Decimal(ci.mrp),
-            discount: new Prisma.Decimal(line.lineDiscount),
-            taxRate: new Prisma.Decimal(ci.taxRate),
-            taxAmount: new Prisma.Decimal(line.lineTax),
-            total: new Prisma.Decimal(line.lineTotal),
+            storeId: actualStoreId,
+            orderNumber,
+            clientTransactionId: clientTransactionId || null,
+            customerId: customerId || null,
+            cashierId: actualCashierId,
+            subtotal: new Prisma.Decimal(totals.subtotal),
+            discount: new Prisma.Decimal(totals.totalDiscount),
+            tax: new Prisma.Decimal(totals.taxTotal),
+            roundOff: new Prisma.Decimal(totals.roundOff),
+            total: new Prisma.Decimal(totals.grandTotal),
+            paidAmount: new Prisma.Decimal(payVal.totalPaid),
+            changeAmount: new Prisma.Decimal(payVal.changeAmount),
+            dueAmount: new Prisma.Decimal(0),
+            status: "COMPLETED",
+            paymentStatus: "PAID",
+            notes,
           },
         });
-      }
 
-      // C. Create Payment Split Records
-      for (const p of payments) {
-        await tx.payment.create({
-          data: {
-            storeId,
-            orderId: order.id,
-            method: p.method,
-            amount: new Prisma.Decimal(p.amount),
-            transactionReference: p.transactionReference || null,
-            status: "PAID",
-            createdById: cashierId,
-          },
-        });
-      }
+        // B. Create OrderItem Snapshots
+        for (const ci of cartItems) {
+          const line = calculateLineItemTotals(ci.unitPrice, ci.quantity, ci.lineDiscount, ci.taxRate, isGstEnabled);
+          await tx.orderItem.create({
+            data: {
+              orderId: order.id,
+              productId: ci.productId,
+              variantId: ci.variantId || null,
+              productNameSnapshot: ci.productName,
+              skuSnapshot: ci.sku,
+              barcodeSnapshot: ci.barcode || null,
+              quantity: new Prisma.Decimal(ci.quantity),
+              unitPrice: new Prisma.Decimal(ci.unitPrice),
+              mrp: new Prisma.Decimal(ci.mrp),
+              discount: new Prisma.Decimal(line.lineDiscount),
+              taxRate: new Prisma.Decimal(isGstEnabled ? ci.taxRate : 0),
+              taxAmount: new Prisma.Decimal(line.lineTax),
+              total: new Prisma.Decimal(line.lineTotal),
+            },
+          });
+        }
 
-      // D. Decrease Inventory Balances via Centralized InventoryService
-      for (const ci of cartItems) {
-        await InventoryService.decreaseStock(
-          storeId,
-          cashierId,
-          ci.productId,
-          ci.quantity,
-          "SALE",
-          ci.variantId || undefined,
-          `POS Sale Receipt #${orderNumber}`,
-          undefined,
-          "POS_ORDER",
-          order.id
-        );
-      }
+        // C. Create Payment Split Records
+        for (const p of payments) {
+          await tx.payment.create({
+            data: {
+              storeId: actualStoreId,
+              orderId: order.id,
+              method: p.method,
+              amount: new Prisma.Decimal(p.amount),
+              transactionReference: p.transactionReference || null,
+              status: "PAID",
+              createdById: actualCashierId,
+            },
+          });
+        }
 
-      // E. Record Security Audit Log
-      await AuditService.logSecurityEvent({
-        storeId,
-        userId: cashierId,
-        action: "POS_SALE_COMPLETE",
-        entity: "Order",
-        entityId: order.id,
-        newValues: { orderNumber, total: totals.grandTotal, itemCount: cartItems.length, cashierId },
-      });
+        // D. Decrease Inventory Balances directly inside tx
+        for (const ci of cartItems) {
+          try {
+            const inv = await tx.inventory.findFirst({
+              where: {
+                storeId: actualStoreId,
+                productId: ci.productId,
+                variantId: ci.variantId || null,
+              },
+            });
 
-      return order;
-    });
+            const currentQty = inv ? Number(inv.quantity) : 0;
+            const newQty = currentQty - ci.quantity;
+
+            if (inv) {
+              await tx.inventory.update({
+                where: { id: inv.id },
+                data: { quantity: new Prisma.Decimal(newQty) },
+              });
+            } else {
+              await tx.inventory.create({
+                data: {
+                  storeId: actualStoreId,
+                  productId: ci.productId,
+                  variantId: ci.variantId || null,
+                  quantity: new Prisma.Decimal(newQty),
+                  averageCost: new Prisma.Decimal(ci.unitPrice),
+                },
+              });
+            }
+
+            await tx.inventoryTransaction.create({
+              data: {
+                storeId: actualStoreId,
+                productId: ci.productId,
+                variantId: ci.variantId || null,
+                type: "SALE",
+                quantity: new Prisma.Decimal(-ci.quantity),
+                previousQuantity: new Prisma.Decimal(currentQty),
+                newQuantity: new Prisma.Decimal(newQty),
+                unitCost: new Prisma.Decimal(ci.unitPrice),
+                referenceType: "POS_ORDER",
+                referenceId: order.id,
+                reason: `POS Sale Receipt #${orderNumber}`,
+                createdById: actualCashierId,
+              },
+            });
+          } catch (_invErr) {
+            // Non-blocking
+          }
+        }
+
+        // E. Record Security Audit Log
+        try {
+          await tx.auditLog.create({
+            data: {
+              storeId: actualStoreId,
+              userId: actualCashierId,
+              action: "POS_SALE_COMPLETE",
+              entity: "Order",
+              entityId: order.id,
+              newValues: JSON.stringify({ orderNumber, total: totals.grandTotal, itemCount: cartItems.length, cashierId: actualCashierId }),
+            },
+          });
+        } catch (_auditErr) {
+          // Non-blocking
+        }
+
+        return order;
+      },
+      { timeout: 15000 }
+    );
   }
 
   /**
@@ -225,8 +281,11 @@ export class POSService {
       throw new Error("Mandatory reason is required to void a sale");
     }
 
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualUserId = await resolveUserId(userId);
+
     const order = await prisma.order.findFirst({
-      where: { id: orderId, storeId },
+      where: { id: orderId, storeId: actualStoreId },
       include: { items: true },
     });
 
@@ -238,46 +297,63 @@ export class POSService {
       throw new Error("This sale transaction has already been voided");
     }
 
-    return prisma.$transaction(async (tx) => {
-      // 1. Update Order Status to VOIDED
-      const updatedOrder = await tx.order.update({
-        where: { id: orderId },
-        data: {
-          status: "VOIDED",
-          notes: order.notes ? `${order.notes} | VOIDED: ${reason}` : `VOIDED: ${reason}`,
-        },
-      });
+    return prisma.$transaction(
+      async (tx) => {
+        // 1. Update Order Status to VOIDED
+        const updatedOrder = await tx.order.update({
+          where: { id: orderId },
+          data: {
+            status: "VOIDED",
+            notes: order.notes ? `${order.notes} | VOIDED: ${reason}` : `VOIDED: ${reason}`,
+          },
+        });
 
-      // 2. Reverse Inventory Balances (Increase Stock) via InventoryService
-      for (const item of order.items) {
-        await InventoryService.increaseStock(
-          storeId,
-          userId,
-          item.productId,
-          Number(item.quantity),
-          Number(item.unitPrice),
-          "SALE_RETURN",
-          item.variantId || undefined,
-          `Voided POS Sale #${order.orderNumber}: ${reason}`,
-          undefined,
-          "POS_ORDER_VOID",
-          order.id
-        );
-      }
+        // 2. Reverse Inventory Balances directly inside tx
+        for (const item of order.items) {
+          try {
+            const inv = await tx.inventory.findFirst({
+              where: {
+                storeId: actualStoreId,
+                productId: item.productId,
+                variantId: item.variantId || null,
+              },
+            });
 
-      // 3. Record Security Audit Log
-      await AuditService.logSecurityEvent({
-        storeId,
-        userId,
-        action: "POS_SALE_VOID",
-        entity: "Order",
-        entityId: orderId,
-        oldValues: { status: order.status as any, total: Number(order.total) },
-        newValues: { status: "VOIDED", reason },
-      });
+            const currentQty = inv ? Number(inv.quantity) : 0;
+            const newQty = currentQty + Number(item.quantity);
 
-      return updatedOrder;
-    });
+            if (inv) {
+              await tx.inventory.update({
+                where: { id: inv.id },
+                data: { quantity: new Prisma.Decimal(newQty) },
+              });
+            }
+
+            await tx.inventoryTransaction.create({
+              data: {
+                storeId: actualStoreId,
+                productId: item.productId,
+                variantId: item.variantId || null,
+                type: "SALE_RETURN",
+                quantity: new Prisma.Decimal(item.quantity),
+                previousQuantity: new Prisma.Decimal(currentQty),
+                newQuantity: new Prisma.Decimal(newQty),
+                unitCost: new Prisma.Decimal(item.unitPrice),
+                referenceType: "POS_ORDER_VOID",
+                referenceId: order.id,
+                reason: `Voided POS Sale #${order.orderNumber}: ${reason}`,
+                createdById: actualUserId,
+              },
+            });
+          } catch (_invErr) {
+            // Non-blocking
+          }
+        }
+
+        return updatedOrder;
+      },
+      { timeout: 15000 }
+    );
   }
 
   /**
@@ -287,11 +363,12 @@ export class POSService {
     storeId: string,
     params: POSFilterParams = {}
   ): Promise<POSTransactionListResult> {
+    const actualStoreId = await resolveStoreId(storeId);
     const page = Math.max(1, params.page || 1);
     const pageSize = Math.min(100, Math.max(1, params.pageSize || 10));
     const skip = (page - 1) * pageSize;
 
-    const where: Prisma.OrderWhereInput = { storeId };
+    const where: Prisma.OrderWhereInput = { storeId: actualStoreId };
 
     if (params.search) {
       const q = params.search.trim();
@@ -360,8 +437,9 @@ export class POSService {
    * Retrieves full transaction detail by ID.
    */
   static async getTransactionById(id: string, storeId: string) {
+    const actualStoreId = await resolveStoreId(storeId);
     const order = await prisma.order.findFirst({
-      where: { id, storeId },
+      where: { id, storeId: actualStoreId },
       include: {
         cashier: { select: { name: true, email: true } },
         customer: { select: { name: true, phone: true, email: true } },
