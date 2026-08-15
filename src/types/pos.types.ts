@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentMethod, PaymentStatus, RegisterStatus, CashMovementType } from "@prisma/client";
+import { OrderStatus, PaymentMethod, PaymentStatus, RegisterStatus, CashMovementType } from "@/types/prisma-enums";
 
 export interface POSCartItem {
   productId: string;

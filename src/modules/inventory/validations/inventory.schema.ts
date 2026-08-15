@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { InventoryTransactionType } from "@prisma/client";
+import { InventoryTransactionType } from "@/types/prisma-enums";
 
 export const stockAdjustmentSchema = z.object({
   storeId: z.string().min(1, "Store ID is required"),

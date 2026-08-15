@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { BarcodeImportService, BarcodeImportRow, BarcodeImportError } from "../services/barcode-import.service";
-import { BarcodeType } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 
 export function BarcodeImportView() {
   const [importRows, setImportRows] = React.useState<BarcodeImportRow[]>([]);

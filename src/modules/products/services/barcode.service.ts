@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { BarcodeType } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 
 export class BarcodeService {
   static async addBarcode(

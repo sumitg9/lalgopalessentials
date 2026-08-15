@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { POSCartTotals, POSPaymentSplit } from "@/types/pos.types";
-import { PaymentMethod } from "@prisma/client";
+import { PaymentMethod } from "@/types/prisma-enums";
 import { PaymentService } from "../services/payment.service";
 import { formatCurrency } from "@/lib/utils";
 

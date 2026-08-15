@@ -214,9 +214,9 @@ export class ProductService {
     if (params.search && params.search.trim()) {
       const q = params.search.trim();
       where.OR = [
-        { name: { contains: q, mode: "insensitive" } },
-        { sku: { contains: q, mode: "insensitive" } },
-        { barcodes: { some: { barcode: { contains: q, mode: "insensitive" } } } },
+        { name: { contains: q } },
+        { sku: { contains: q } },
+        { barcodes: { some: { barcode: { contains: q } } } },
       ];
     }
 
@@ -369,7 +369,7 @@ export class ProductService {
         hasExpiry: p.hasExpiry,
         isActive: p.isActive,
         primaryBarcode,
-        barcodes: p.barcodes.map((b) => ({ id: b.id, barcode: b.barcode, type: b.type, isPrimary: b.isPrimary })),
+        barcodes: p.barcodes.map((b) => ({ id: b.id, barcode: b.barcode, type: b.type as any, isPrimary: b.isPrimary })),
         images: p.images.map((i) => ({ id: i.id, url: i.url, isPrimary: i.isPrimary, sortOrder: i.sortOrder })),
         variants: p.variants.map((v) => ({
           id: v.id,

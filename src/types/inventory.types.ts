@@ -1,4 +1,4 @@
-import { InventoryTransactionType } from "@prisma/client";
+import { InventoryTransactionType } from "@/types/prisma-enums";
 
 export type StockStatus = "IN_STOCK" | "LOW_STOCK" | "CRITICAL" | "OUT_OF_STOCK" | "NEGATIVE";
 

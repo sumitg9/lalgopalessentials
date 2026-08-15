@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { Prisma, InventoryTransactionType } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { InventoryTransactionType } from "@/types/prisma-enums";
 import {
   InventoryFilterParams,
   InventoryListResult,
@@ -39,9 +40,9 @@ export class InventoryService {
     if (params.search) {
       const q = params.search.trim();
       productWhere.OR = [
-        { name: { contains: q, mode: "insensitive" } },
-        { sku: { contains: q, mode: "insensitive" } },
-        { barcodes: { some: { barcode: { contains: q, mode: "insensitive" } } } },
+        { name: { contains: q } },
+        { sku: { contains: q } },
+        { barcodes: { some: { barcode: { contains: q } } } },
       ];
     }
 

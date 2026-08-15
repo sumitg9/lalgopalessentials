@@ -121,7 +121,7 @@ export class CouponService {
       valid: true,
       code,
       couponId: coupon.id,
-      type: coupon.type,
+      type: coupon.type as any,
       value: val,
       discountAmount,
       minPurchase,
@@ -145,7 +145,7 @@ export class CouponService {
     return records.map((c) => ({
       id: c.id,
       code: c.code,
-      type: c.type,
+      type: c.type as any,
       value: Number(c.value),
       minPurchase: Number(c.minPurchase),
       maxDiscount: c.maxDiscount ? Number(c.maxDiscount) : null,

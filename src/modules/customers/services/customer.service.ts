@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { Prisma, CustomerStatus, CustomerType } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { CustomerStatus, CustomerType } from "@/types/prisma-enums";
 import {
   CustomerFilterParams,
   CustomerListResult,
@@ -133,11 +134,11 @@ export class CustomerService {
         deletedAt: null,
         status: { in: ["ACTIVE", "INACTIVE"] }, // Exclude BLOCKED
         OR: [
-          { customerCode: { contains: q, mode: "insensitive" } },
-          { name: { contains: q, mode: "insensitive" } },
+          { customerCode: { contains: q } },
+          { name: { contains: q } },
           { phone: { contains: q } },
           { phone: { contains: normalizedQ } },
-          { email: { contains: q, mode: "insensitive" } },
+          { email: { contains: q } },
         ],
       },
       take: 10,
@@ -168,11 +169,11 @@ export class CustomerService {
       const q = params.search.trim();
       const normQ = normalizePhoneNumber(q);
       where.OR = [
-        { customerCode: { contains: q, mode: "insensitive" } },
-        { name: { contains: q, mode: "insensitive" } },
+        { customerCode: { contains: q } },
+        { name: { contains: q } },
         { phone: { contains: q } },
         { phone: { contains: normQ } },
-        { email: { contains: q, mode: "insensitive" } },
+        { email: { contains: q } },
       ];
     }
 
@@ -224,8 +225,8 @@ export class CustomerService {
         name: c.name,
         phone: c.phone,
         email: c.email,
-        status: c.status,
-        customerType: c.customerType,
+        status: c.status as any,
+        customerType: c.customerType as any,
         totalOrders: c.orders.length,
         totalSpent: grossSpent,
         netSpend,
@@ -290,8 +291,8 @@ export class CustomerService {
       name: c.name,
       phone: c.phone,
       email: c.email,
-      status: c.status,
-      customerType: c.customerType,
+      status: c.status as any,
+      customerType: c.customerType as any,
       dateOfBirth: c.dateOfBirth?.toISOString() || null,
       anniversary: c.anniversary?.toISOString() || null,
       notes: c.notes,

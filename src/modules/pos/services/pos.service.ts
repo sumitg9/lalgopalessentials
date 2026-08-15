@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { Prisma, OrderStatus, PaymentStatus } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { OrderStatus, PaymentStatus } from "@/types/prisma-enums";
 import {
   POSCheckoutInput,
   POSTransactionListResult,
@@ -271,7 +272,7 @@ export class POSService {
         action: "POS_SALE_VOID",
         entity: "Order",
         entityId: orderId,
-        oldValues: { status: order.status, total: Number(order.total) },
+        oldValues: { status: order.status as any, total: Number(order.total) },
         newValues: { status: "VOIDED", reason },
       });
 
@@ -295,9 +296,9 @@ export class POSService {
     if (params.search) {
       const q = params.search.trim();
       where.OR = [
-        { orderNumber: { contains: q, mode: "insensitive" } },
-        { customer: { name: { contains: q, mode: "insensitive" } } },
-        { cashier: { name: { contains: q, mode: "insensitive" } } },
+        { orderNumber: { contains: q } },
+        { customer: { name: { contains: q } } },
+        { cashier: { name: { contains: q } } },
       ];
     }
 
@@ -340,8 +341,8 @@ export class POSService {
       total: Number(o.total),
       paidAmount: Number(o.paidAmount),
       changeAmount: Number(o.changeAmount),
-      status: o.status,
-      paymentStatus: o.paymentStatus,
+      status: o.status as any,
+      paymentStatus: o.paymentStatus as any,
       paymentMethods: Array.from(new Set(o.payments.map((p) => p.method))),
       createdAt: o.createdAt.toISOString(),
     }));

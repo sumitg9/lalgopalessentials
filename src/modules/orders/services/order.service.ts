@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { Prisma, OrderStatus, PaymentStatus } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { OrderStatus, PaymentStatus } from "@/types/prisma-enums";
 import {
   OrderFilterParams,
   OrderListResult,
@@ -50,10 +51,10 @@ export class OrderService {
     if (params.search) {
       const q = params.search.trim();
       where.OR = [
-        { orderNumber: { contains: q, mode: "insensitive" } },
-        { customer: { name: { contains: q, mode: "insensitive" } } },
-        { customer: { phone: { contains: q, mode: "insensitive" } } },
-        { cashier: { name: { contains: q, mode: "insensitive" } } },
+        { orderNumber: { contains: q } },
+        { customer: { name: { contains: q } } },
+        { customer: { phone: { contains: q } } },
+        { cashier: { name: { contains: q } } },
       ];
     }
 
@@ -102,8 +103,8 @@ export class OrderService {
       clientTransactionId: o.clientTransactionId,
       storeId: o.storeId,
       storeName: o.store.name,
-      source: o.source,
-      channel: o.channel,
+      source: o.source as any,
+      channel: o.channel as any,
       cashierName: o.cashier.name,
       customerName: o.customer?.name || "Walk-in Customer",
       customerPhone: o.customer?.phone || null,
@@ -116,8 +117,8 @@ export class OrderService {
       paidAmount: Number(o.paidAmount),
       dueAmount: Number(o.dueAmount),
       changeAmount: Number(o.changeAmount),
-      status: o.status,
-      paymentStatus: o.paymentStatus,
+      status: o.status as any,
+      paymentStatus: o.paymentStatus as any,
       createdAt: o.createdAt.toISOString(),
     }));
 
@@ -159,7 +160,7 @@ export class OrderService {
         returnId: ref.returnId,
         paymentId: ref.paymentId,
         amount: Number(ref.amount),
-        method: ref.method,
+        method: ref.method as any,
         reference: ref.reference,
         createdAt: ref.createdAt.toISOString(),
       }))
@@ -178,8 +179,8 @@ export class OrderService {
       storeAddress: o.store.address,
       storePhone: o.store.phone,
       storeGst: o.store.gstNumber,
-      source: o.source,
-      channel: o.channel,
+      source: o.source as any,
+      channel: o.channel as any,
       cashierId: o.cashierId,
       cashierName: o.cashier.name,
       customerId: o.customerId,
@@ -196,8 +197,8 @@ export class OrderService {
       changeAmount: Number(o.changeAmount),
       refundableAmount,
       alreadyRefundedAmount,
-      status: o.status,
-      paymentStatus: o.paymentStatus,
+      status: o.status as any,
+      paymentStatus: o.paymentStatus as any,
       notes: o.notes,
       createdAt: o.createdAt.toISOString(),
       updatedAt: o.updatedAt.toISOString(),
@@ -221,10 +222,10 @@ export class OrderService {
         id: p.id,
         storeId: p.storeId,
         orderId: p.orderId,
-        method: p.method,
+        method: p.method as any,
         amount: Number(p.amount),
         transactionReference: p.transactionReference,
-        status: p.status,
+        status: p.status as any,
         paidAt: p.paidAt.toISOString(),
         createdByName: p.createdBy?.name || undefined,
       })),
@@ -239,7 +240,7 @@ export class OrderService {
     const order = await prisma.order.findFirst({ where: { id: orderId, storeId } });
     if (!order) throw new Error("Order record not found");
 
-    if (!this.isValidStatusTransition(order.status, "CANCELLED")) {
+    if (!this.isValidStatusTransition(order.status as any, "CANCELLED")) {
       throw new Error(`Cannot cancel order in status "${order.status}". Completed orders must be voided or refunded.`);
     }
 

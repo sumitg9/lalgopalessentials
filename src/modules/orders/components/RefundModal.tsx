@@ -5,7 +5,7 @@ import { RotateCcw, Loader2, AlertCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PaymentMethod } from "@prisma/client";
+import { PaymentMethod } from "@/types/prisma-enums";
 import { OrderDetail } from "@/types/orders.types";
 import { formatCurrency } from "@/lib/utils";
 

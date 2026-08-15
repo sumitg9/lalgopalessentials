@@ -4,7 +4,7 @@ import * as React from "react";
 import { Search, Filter, Calendar } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { OrderSource, OrderStatus, PaymentStatus } from "@prisma/client";
+import { OrderSource, OrderStatus, PaymentStatus } from "@/types/prisma-enums";
 
 interface OrderFiltersProps {
   onSearchChange: (q: string) => void;

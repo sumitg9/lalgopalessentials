@@ -1,4 +1,4 @@
-import { BarcodeType } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 
 /**
  * Calculates EAN-13 check digit for a 12-digit numeric string.

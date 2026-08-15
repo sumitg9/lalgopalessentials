@@ -1,4 +1,5 @@
-import { PaymentMethod, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { PaymentMethod } from "@/types/prisma-enums";
 import { prisma } from "@/lib/prisma";
 
 export interface SaleTransactionInput {

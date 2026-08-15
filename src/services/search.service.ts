@@ -29,40 +29,38 @@ export class SearchService {
           deletedAt: null,
           ...(storeId ? { storeId } : {}),
           OR: [
-            { name: { contains: q, mode: "insensitive" } },
-            { sku: { contains: q, mode: "insensitive" } },
+            { name: { contains: q } },
+            { sku: { contains: q } },
           ],
         },
         take: 5,
-        include: { category: true },
       });
 
       products.forEach((p) => {
         results.push({
           id: p.id,
           title: p.name,
-          subtitle: `SKU: ${p.sku} | Cat: ${p.category?.name || "General"}`,
+          subtitle: `SKU: ${p.sku}`,
           category: p.sku.toLowerCase().includes(q.toLowerCase()) ? "SKUs" : "Products",
           href: `/products?id=${p.id}`,
-          badge: `₹${p.sellingPrice.toFixed(2)}`,
+          badge: `₹${Number(p.sellingPrice).toFixed(2)}`,
         });
       });
 
       // 2. Search Barcodes
       const barcodes = await prisma.barcode.findMany({
         where: {
-          barcode: { contains: q, mode: "insensitive" },
+          barcode: { contains: q },
           ...(storeId ? { storeId } : {}),
         },
         take: 3,
-        include: { product: true },
       });
 
       barcodes.forEach((b) => {
         results.push({
           id: b.id,
           title: `Barcode: ${b.barcode}`,
-          subtitle: b.product.name,
+          subtitle: `Barcode Record`,
           category: "Barcodes",
           href: `/barcode?code=${b.barcode}`,
           badge: b.type,

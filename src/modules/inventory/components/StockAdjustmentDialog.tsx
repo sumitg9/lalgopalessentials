@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InventoryListItem, StockAdjustmentInput } from "@/types/inventory.types";
-import { InventoryTransactionType } from "@prisma/client";
+import { InventoryTransactionType } from "@/types/prisma-enums";
 
 interface StockAdjustmentDialogProps {
   open: boolean;

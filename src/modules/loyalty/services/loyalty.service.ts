@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { RewardTransactionType } from "@prisma/client";
+import { RewardTransactionType } from "@/types/prisma-enums";
 import {
   LoyaltyAccountDetail,
   LoyaltyTransactionItem,
@@ -218,7 +218,7 @@ export class LoyaltyService {
 
     if (params.search) {
       where.customer.OR = [
-        { name: { contains: params.search.trim(), mode: "insensitive" } },
+        { name: { contains: params.search.trim() } },
         { phone: { contains: params.search.trim() } },
       ];
     }
@@ -241,7 +241,7 @@ export class LoyaltyService {
       customerId: r.customerId,
       customerName: r.customer.name,
       orderId: r.orderId,
-      type: r.type,
+      type: r.type as any,
       points: r.points,
       balanceAfter: r.balanceAfter,
       description: r.description,

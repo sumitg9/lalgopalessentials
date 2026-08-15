@@ -1,4 +1,4 @@
-import { ComboType } from "@prisma/client";
+import { ComboType } from "@/types/prisma-enums";
 
 export interface ComboItemInput {
   productId: string;

@@ -1,4 +1,5 @@
-import { Prisma, PaymentMethod } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { PaymentMethod } from "@/types/prisma-enums";
 import { POSPaymentSplit } from "@/types/pos.types";
 
 export class PaymentService {

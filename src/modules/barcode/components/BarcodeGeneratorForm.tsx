@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BarcodeGeneratorService } from "../services/barcode-generator.service";
 import { validateBarcode } from "../validators/checksum-validator";
-import { BarcodeType } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 
 interface BarcodeGeneratorFormProps {
   products: { id: string; name: string; sku: string }[];

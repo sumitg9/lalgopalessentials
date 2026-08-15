@@ -1,4 +1,4 @@
-import { BarcodeType } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 
 export interface ProductFilterParams {
   search?: string;

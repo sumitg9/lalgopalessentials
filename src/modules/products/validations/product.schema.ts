@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BarcodeType } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 
 export const variantSchema = z.object({
   id: z.string().optional(),

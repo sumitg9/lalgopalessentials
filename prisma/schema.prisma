@@ -1,5 +1,5 @@
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -10,134 +10,6 @@ generator client {
 // ==========================================
 // ENUMS
 // ==========================================
-
-enum RoleName {
-  SUPER_ADMIN
-  STORE_ADMIN
-  STORE_MANAGER
-  CASHIER
-  INVENTORY_MANAGER
-  ACCOUNTANT
-}
-
-enum OrderStatus {
-  DRAFT
-  HELD
-  PENDING
-  COMPLETED
-  CANCELLED
-  VOIDED
-  RETURNED
-  PARTIALLY_RETURNED
-  PARTIALLY_REFUNDED
-  REFUNDED
-}
-
-enum OrderSource {
-  POS
-  ONLINE
-  PHONE
-  MANUAL
-  OTHER
-}
-
-enum OrderChannel {
-  IN_STORE
-  ONLINE
-  DELIVERY
-  PICKUP
-}
-
-enum PaymentStatus {
-  UNPAID
-  PARTIAL
-  PAID
-  REFUNDED
-  PARTIALLY_REFUNDED
-}
-
-enum PaymentMethod {
-  CASH
-  CARD
-  UPI
-  WALLET
-  BANK_TRANSFER
-  CREDIT
-  OTHER
-}
-
-enum InventoryTransactionType {
-  OPENING_STOCK
-  PURCHASE
-  SALE
-  SALE_RETURN
-  PURCHASE_RETURN
-  ADJUSTMENT
-  DAMAGE
-  EXPIRY
-  TRANSFER_IN
-  TRANSFER_OUT
-  STOCK_CORRECTION
-  MANUAL_INCREASE
-  MANUAL_DECREASE
-  LOSS
-  RESERVATION
-  RELEASE
-}
-
-enum DiscountType {
-  PERCENTAGE
-  FIXED_AMOUNT
-}
-
-enum CouponType {
-  PERCENTAGE
-  FIXED_AMOUNT
-}
-
-enum RewardTransactionType {
-  EARN
-  REDEEM
-  BONUS
-  EXPIRED
-  ADJUSTMENT
-  REFUND_REVERSAL
-}
-
-enum PurchaseStatus {
-  DRAFT
-  ORDERED
-  RECEIVED
-  PARTIALLY_RECEIVED
-  CANCELLED
-}
-
-enum ReturnStatus {
-  PENDING
-  APPROVED
-  COMPLETED
-  REJECTED
-}
-
-enum BarcodeType {
-  EAN13
-  EAN8
-  UPC_A
-  UPC_E
-  CODE128
-  CODE39
-  ITF14
-  QR_CODE
-  INTERNAL
-  CUSTOM
-}
-
-enum SettingType {
-  STRING
-  NUMBER
-  BOOLEAN
-  JSON
-}
 
 // ==========================================
 // STORE & MULTI-TENANCY MODEL
@@ -375,13 +247,13 @@ model Product {
   slug               String
   sku                String
   description        String?
-  purchasePrice      Decimal   @default(0.00) @db.Decimal(12, 2)
-  sellingPrice       Decimal   @default(0.00) @db.Decimal(12, 2)
-  mrp                Decimal   @default(0.00) @db.Decimal(12, 2)
-  taxRate            Decimal   @default(0.00) @db.Decimal(5, 2)
-  minimumStock       Decimal   @default(5.000) @db.Decimal(12, 3)
-  maximumStock       Decimal   @default(1000.000) @db.Decimal(12, 3)
-  reorderQuantity    Decimal   @default(10.000) @db.Decimal(12, 3)
+  purchasePrice      Decimal   @default(0.00)
+  sellingPrice       Decimal   @default(0.00)
+  mrp                Decimal   @default(0.00)
+  taxRate            Decimal   @default(0.00)
+  minimumStock       Decimal   @default(5.000)
+  maximumStock       Decimal   @default(1000.000)
+  reorderQuantity    Decimal   @default(10.000)
   trackInventory     Boolean   @default(true)
   allowNegativeStock Boolean   @default(false)
   hasExpiry          Boolean   @default(false)
@@ -417,9 +289,9 @@ model ProductVariant {
   productId     String
   name          String
   sku           String   @unique
-  purchasePrice Decimal  @default(0.00) @db.Decimal(12, 2)
-  sellingPrice  Decimal  @default(0.00) @db.Decimal(12, 2)
-  mrp           Decimal  @default(0.00) @db.Decimal(12, 2)
+  purchasePrice Decimal  @default(0.00)
+  sellingPrice  Decimal  @default(0.00)
+  mrp           Decimal  @default(0.00)
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -458,7 +330,7 @@ model Barcode {
   productId String
   variantId String?
   barcode   String
-  type      BarcodeType @default(CODE128)
+  type      String @default("CODE128")
   isPrimary Boolean     @default(true)
   isActive  Boolean     @default(true)
   createdAt DateTime    @default(now())
@@ -484,9 +356,9 @@ model Inventory {
   storeId          String
   productId        String
   variantId        String?
-  quantity         Decimal  @default(0.000) @db.Decimal(12, 3)
-  reservedQuantity Decimal  @default(0.000) @db.Decimal(12, 3)
-  averageCost      Decimal  @default(0.00) @db.Decimal(12, 2)
+  quantity         Decimal  @default(0.000)
+  reservedQuantity Decimal  @default(0.000)
+  averageCost      Decimal  @default(0.00)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -505,11 +377,11 @@ model InventoryTransaction {
   storeId          String
   productId        String
   variantId        String?
-  type             InventoryTransactionType
-  quantity         Decimal                  @db.Decimal(12, 3)
-  previousQuantity Decimal                  @db.Decimal(12, 3)
-  newQuantity      Decimal                  @db.Decimal(12, 3)
-  unitCost         Decimal                  @default(0.00) @db.Decimal(12, 2)
+  type             String
+  quantity         Decimal
+  previousQuantity Decimal
+  newQuantity      Decimal
+  unitCost         Decimal                  @default(0.00)
   referenceType    String?
   referenceId      String?
   reason           String?
@@ -536,7 +408,7 @@ model CustomerGroup {
   id                 String   @id @default(cuid())
   storeId            String
   name               String
-  discountPercentage Decimal  @default(0.00) @db.Decimal(5, 2)
+  discountPercentage Decimal  @default(0.00)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -547,17 +419,6 @@ model CustomerGroup {
   @@map("customer_groups")
 }
 
-enum CustomerStatus {
-  ACTIVE
-  INACTIVE
-  BLOCKED
-}
-
-enum CustomerType {
-  INDIVIDUAL
-  BUSINESS
-}
-
 model Customer {
   id              String         @id @default(cuid())
   storeId         String
@@ -566,8 +427,8 @@ model Customer {
   name            String
   phone           String
   email           String?
-  customerType    CustomerType   @default(INDIVIDUAL)
-  status          CustomerStatus @default(ACTIVE)
+  customerType    String @default("INDIVIDUAL")
+  status          String @default("ACTIVE")
   dateOfBirth     DateTime?
   anniversary     DateTime?
   notes           String?
@@ -614,7 +475,7 @@ model LoyaltyTier {
   storeId        String
   name           String
   minPoints      Int      @default(0)
-  earnMultiplier Decimal  @default(1.00) @db.Decimal(5, 2)
+  earnMultiplier Decimal  @default(1.00)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -645,7 +506,7 @@ model RewardTransaction {
   id           String                @id @default(cuid())
   customerId   String
   orderId      String?
-  type         RewardTransactionType
+  type         String
   points       Int
   balanceAfter Int
   description  String?
@@ -694,13 +555,13 @@ model Purchase {
   supplierId    String
   invoiceNumber String
   purchaseDate  DateTime       @default(now())
-  subtotal      Decimal        @default(0.00) @db.Decimal(12, 2)
-  discount      Decimal        @default(0.00) @db.Decimal(12, 2)
-  tax           Decimal        @default(0.00) @db.Decimal(12, 2)
-  total         Decimal        @default(0.00) @db.Decimal(12, 2)
-  paidAmount    Decimal        @default(0.00) @db.Decimal(12, 2)
-  dueAmount     Decimal        @default(0.00) @db.Decimal(12, 2)
-  status        PurchaseStatus @default(RECEIVED)
+  subtotal      Decimal        @default(0.00)
+  discount      Decimal        @default(0.00)
+  tax           Decimal        @default(0.00)
+  total         Decimal        @default(0.00)
+  paidAmount    Decimal        @default(0.00)
+  dueAmount     Decimal        @default(0.00)
+  status        String @default("RECEIVED")
   notes         String?
   createdById   String?
   createdAt     DateTime       @default(now())
@@ -721,11 +582,11 @@ model PurchaseItem {
   purchaseId String
   productId  String
   variantId  String?
-  quantity   Decimal @db.Decimal(12, 3)
-  unitCost   Decimal @db.Decimal(12, 2)
-  taxRate    Decimal @default(0.00) @db.Decimal(5, 2)
-  discount   Decimal @default(0.00) @db.Decimal(12, 2)
-  total      Decimal @db.Decimal(12, 2)
+  quantity   Decimal
+  unitCost   Decimal
+  taxRate    Decimal @default(0.00)
+  discount   Decimal @default(0.00)
+  total      Decimal
 
   purchase Purchase        @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   product  Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -745,23 +606,23 @@ model Order {
   orderNumber    String
   customerId     String?
   cashierId      String
-  subtotal       Decimal       @default(0.00) @db.Decimal(12, 2)
-  discount       Decimal       @default(0.00) @db.Decimal(12, 2)
-  couponDiscount Decimal       @default(0.00) @db.Decimal(12, 2)
-  offerDiscount  Decimal       @default(0.00) @db.Decimal(12, 2)
-  comboDiscount  Decimal       @default(0.00) @db.Decimal(12, 2)
-  rewardDiscount Decimal       @default(0.00) @db.Decimal(12, 2)
-  tax            Decimal       @default(0.00) @db.Decimal(12, 2)
-  roundOff       Decimal       @default(0.00) @db.Decimal(12, 2)
-  total          Decimal       @default(0.00) @db.Decimal(12, 2)
-  paidAmount     Decimal       @default(0.00) @db.Decimal(12, 2)
-  dueAmount      Decimal       @default(0.00) @db.Decimal(12, 2)
-  changeAmount   Decimal       @default(0.00) @db.Decimal(12, 2)
+  subtotal       Decimal       @default(0.00)
+  discount       Decimal       @default(0.00)
+  couponDiscount Decimal       @default(0.00)
+  offerDiscount  Decimal       @default(0.00)
+  comboDiscount  Decimal       @default(0.00)
+  rewardDiscount Decimal       @default(0.00)
+  tax            Decimal       @default(0.00)
+  roundOff       Decimal       @default(0.00)
+  total          Decimal       @default(0.00)
+  paidAmount     Decimal       @default(0.00)
+  dueAmount      Decimal       @default(0.00)
+  changeAmount   Decimal       @default(0.00)
   clientTransactionId String?       @unique
-  source              OrderSource   @default(POS)
-  channel             OrderChannel  @default(IN_STORE)
-  status              OrderStatus   @default(COMPLETED)
-  paymentStatus       PaymentStatus @default(PAID)
+  source              String @default("POS")
+  channel             String @default("IN_STORE")
+  status              String @default("COMPLETED")
+  paymentStatus       String @default("PAID")
   notes               String?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
@@ -790,13 +651,13 @@ model OrderItem {
   productNameSnapshot String
   skuSnapshot         String
   barcodeSnapshot     String?
-  quantity            Decimal @db.Decimal(12, 3)
-  unitPrice           Decimal @db.Decimal(12, 2)
-  mrp                 Decimal @db.Decimal(12, 2)
-  discount            Decimal @default(0.00) @db.Decimal(12, 2)
-  taxRate             Decimal @default(0.00) @db.Decimal(5, 2)
-  taxAmount           Decimal @default(0.00) @db.Decimal(12, 2)
-  total               Decimal @db.Decimal(12, 2)
+  quantity            Decimal
+  unitPrice           Decimal
+  mrp                 Decimal
+  discount            Decimal @default(0.00)
+  taxRate             Decimal @default(0.00)
+  taxAmount           Decimal @default(0.00)
+  total               Decimal
 
   order       Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product     Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -813,10 +674,10 @@ model Payment {
   id                   String        @id @default(cuid())
   storeId              String
   orderId              String
-  method               PaymentMethod @default(CASH)
-  amount               Decimal       @db.Decimal(12, 2)
+  method               String @default("CASH")
+  amount               Decimal
   transactionReference String?
-  status               PaymentStatus @default(PAID)
+  status               String @default("PAID")
   paidAt               DateTime      @default(now())
   createdById          String?
   createdAt            DateTime      @default(now())
@@ -841,9 +702,9 @@ model Return {
   orderId      String
   returnNumber String
   reason       String?
-  status       ReturnStatus @default(COMPLETED)
-  subtotal     Decimal      @default(0.00) @db.Decimal(12, 2)
-  refundAmount Decimal      @default(0.00) @db.Decimal(12, 2)
+  status       String @default("COMPLETED")
+  subtotal     Decimal      @default(0.00)
+  refundAmount Decimal      @default(0.00)
   createdById  String?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
@@ -866,9 +727,9 @@ model ReturnItem {
   orderItemId  String
   productId    String
   variantId    String?
-  quantity     Decimal @db.Decimal(12, 3)
-  unitPrice    Decimal @db.Decimal(12, 2)
-  refundAmount Decimal @db.Decimal(12, 2)
+  quantity     Decimal
+  unitPrice    Decimal
+  refundAmount Decimal
 
   return    Return          @relation(fields: [returnId], references: [id], onDelete: Cascade)
   orderItem OrderItem       @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
@@ -884,8 +745,8 @@ model Refund {
   storeId   String
   returnId  String
   paymentId String?
-  amount    Decimal       @db.Decimal(12, 2)
-  method    PaymentMethod @default(CASH)
+  amount    Decimal
+  method    String @default("CASH")
   reference String?
   createdAt DateTime      @default(now())
 
@@ -906,10 +767,10 @@ model Coupon {
   id               String     @id @default(cuid())
   storeId          String
   code             String
-  type             CouponType @default(FIXED_AMOUNT)
-  value            Decimal    @db.Decimal(12, 2)
-  minPurchase      Decimal    @default(0.00) @db.Decimal(12, 2)
-  maxDiscount      Decimal?   @db.Decimal(12, 2)
+  type             String @default("FIXED_AMOUNT")
+  value            Decimal
+  minPurchase      Decimal    @default(0.00)
+  maxDiscount      Decimal?
   startDate        DateTime
   endDate          DateTime
   usageLimit       Int?
@@ -931,7 +792,7 @@ model CouponUsage {
   couponId       String
   customerId     String?
   orderId        String
-  discountAmount Decimal  @db.Decimal(12, 2)
+  discountAmount Decimal
   createdAt      DateTime @default(now())
 
   coupon   Coupon    @relation(fields: [couponId], references: [id], onDelete: Cascade)
@@ -947,8 +808,8 @@ model Discount {
   id        String       @id @default(cuid())
   storeId   String
   name      String
-  type      DiscountType @default(PERCENTAGE)
-  value     Decimal      @db.Decimal(12, 2)
+  type      String @default("PERCENTAGE")
+  value     Decimal
   startDate DateTime
   endDate   DateTime
   priority  Int          @default(0)
@@ -967,7 +828,7 @@ model Promotion {
   storeId   String
   name      String
   type      String
-  config    Json
+  config    String
   startDate DateTime
   endDate   DateTime
   isActive  Boolean  @default(true)
@@ -980,20 +841,13 @@ model Promotion {
   @@map("promotions")
 }
 
-enum ComboType {
-  FIXED_BUNDLE
-  QUANTITY_DISCOUNT
-  BUY_X_GET_Y
-  MULTI_BUY
-}
-
 model Combo {
   id          String    @id @default(cuid())
   storeId     String
   name        String
   sku         String
-  comboType   ComboType @default(FIXED_BUNDLE)
-  price       Decimal   @db.Decimal(12, 2)
+  comboType   String @default("FIXED_BUNDLE")
+  price       Decimal
   buyQuantity Int?
   getQuantity Int?
   description String?
@@ -1017,7 +871,7 @@ model ComboItem {
   comboId   String
   productId String
   variantId String?
-  quantity  Decimal @db.Decimal(12, 3)
+  quantity  Decimal
 
   combo   Combo           @relation(fields: [comboId], references: [id], onDelete: Cascade)
   product Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -1035,7 +889,7 @@ model Tax {
   id        String   @id @default(cuid())
   storeId   String
   name      String
-  rate      Decimal  @db.Decimal(5, 2)
+  rate      Decimal
   type      String   @default("PERCENTAGE")
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -1054,7 +908,7 @@ model Notification {
   type      String
   title     String
   message   String
-  data      Json?
+  data      String?
   readAt    DateTime?
   createdAt DateTime  @default(now())
 
@@ -1073,8 +927,8 @@ model AuditLog {
   action    String
   entity    String
   entityId  String?
-  oldValues Json?
-  newValues Json?
+  oldValues String?
+  newValues String?
   ipAddress String?
   userAgent String?
   createdAt DateTime @default(now())
@@ -1095,7 +949,7 @@ model Feature {
   name        String
   description String?
   enabled     Boolean  @default(true)
-  config      Json?
+  config      String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -1111,7 +965,7 @@ model StoreSetting {
   storeId   String
   key       String
   value     String
-  type      SettingType @default(STRING)
+  type      String @default("STRING")
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
@@ -1126,26 +980,16 @@ model StoreSetting {
 // REGISTER SESSION & CASH MOVEMENTS
 // ==========================================
 
-enum RegisterStatus {
-  OPEN
-  CLOSED
-}
-
-enum CashMovementType {
-  CASH_IN
-  CASH_OUT
-}
-
 model RegisterSession {
   id           String         @id @default(cuid())
   storeId      String
   cashierId    String
-  openingCash  Decimal        @default(0.00) @db.Decimal(12, 2)
-  closingCash  Decimal?       @db.Decimal(12, 2)
-  expectedCash Decimal?       @db.Decimal(12, 2)
-  difference   Decimal?       @db.Decimal(12, 2)
+  openingCash  Decimal        @default(0.00)
+  closingCash  Decimal?
+  expectedCash Decimal?
+  difference   Decimal?
   notes        String?
-  status       RegisterStatus @default(OPEN)
+  status       String @default("OPEN")
   openedAt     DateTime       @default(now())
   closedAt     DateTime?
 
@@ -1161,8 +1005,8 @@ model RegisterSession {
 model CashMovement {
   id                String           @id @default(cuid())
   registerSessionId String
-  type              CashMovementType
-  amount            Decimal          @db.Decimal(12, 2)
+  type              String
+  amount            Decimal
   reason            String
   createdById       String
   createdAt         DateTime         @default(now())

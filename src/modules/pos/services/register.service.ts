@@ -101,7 +101,7 @@ export class RegisterService {
       storeId: session.storeId,
       cashierId: session.cashierId,
       cashierName: session.cashier.name,
-      status: session.status,
+      status: session.status as any,
       openingCash: Number(session.openingCash),
       cashSalesTotal: cashSalesTotal.toNumber(),
       cardSalesTotal: cardSalesTotal.toNumber(),

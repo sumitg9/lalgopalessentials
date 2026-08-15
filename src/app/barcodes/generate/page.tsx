@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { BarcodeGeneratorForm } from "@/modules/barcode/components/BarcodeGeneratorForm";
 import { BarcodeService } from "@/modules/barcode/services/barcode.service";
 import { ProductService } from "@/modules/products/services/product.service";
-import { BarcodeType } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 
 export default function BarcodeGeneratePage() {
   const router = useRouter();

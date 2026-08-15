@@ -22,8 +22,8 @@ export class StockMovementService {
       const q = params.search.trim();
       where.product = {
         OR: [
-          { name: { contains: q, mode: "insensitive" } },
-          { sku: { contains: q, mode: "insensitive" } },
+          { name: { contains: q } },
+          { sku: { contains: q } },
         ],
       };
     }
@@ -70,7 +70,7 @@ export class StockMovementService {
         sku: t.product.sku,
         variantId: t.variantId,
         variantName: t.variant?.name || undefined,
-        type: t.type,
+        type: t.type as any,
         typeLabel: t.type.replace(/_/g, " "),
         quantity: qty,
         previousQuantity: Number(t.previousQuantity),

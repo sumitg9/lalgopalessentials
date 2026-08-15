@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CouponFormValues } from "@/types/promotions.types";
-import { CouponType } from "@prisma/client";
+import { CouponType } from "@/types/prisma-enums";
 
 interface CouponFormModalProps {
   open: boolean;

@@ -1,4 +1,4 @@
-import { CustomerStatus, CustomerType } from "@prisma/client";
+import { CustomerStatus, CustomerType } from "@/types/prisma-enums";
 
 export interface CustomerFilterParams {
   storeId?: string;

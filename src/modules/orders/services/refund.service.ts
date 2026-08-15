@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { Prisma, PaymentMethod } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { PaymentMethod } from "@/types/prisma-enums";
 import { RefundInput } from "@/types/orders.types";
 import { InventoryService } from "@/modules/inventory/services/inventory.service";
 import { AuditService } from "@/services/audit.service";

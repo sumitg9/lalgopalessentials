@@ -1,4 +1,4 @@
-import { BarcodeType } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 import { validateBarcode } from "../validators/checksum-validator";
 
 export interface BarcodeImportRow {

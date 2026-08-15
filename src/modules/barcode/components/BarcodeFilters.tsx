@@ -5,7 +5,7 @@ import { Search, Filter, RotateCcw, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { BarcodeFilterParams } from "@/types/barcode.types";
-import { BarcodeType } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 
 interface BarcodeFiltersProps {
   filters: BarcodeFilterParams;

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { Prisma, BarcodeType } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 import {
   BarcodeScanResult,
   ScanSource,
@@ -126,7 +127,7 @@ export class BarcodeService {
       barcode: {
         id: record.id,
         barcode: record.barcode,
-        type: record.type,
+        type: record.type as any,
         isPrimary: record.isPrimary,
         isActive: record.isActive,
       },
@@ -153,9 +154,9 @@ export class BarcodeService {
     if (params.search) {
       const q = params.search.trim();
       where.OR = [
-        { barcode: { contains: q, mode: "insensitive" } },
-        { product: { name: { contains: q, mode: "insensitive" } } },
-        { product: { sku: { contains: q, mode: "insensitive" } } },
+        { barcode: { contains: q } },
+        { product: { name: { contains: q } } },
+        { product: { sku: { contains: q } } },
       ];
     }
 
@@ -203,7 +204,7 @@ export class BarcodeService {
       variantId: b.variantId,
       variantName: b.variant?.name || undefined,
       barcode: b.barcode,
-      type: b.type,
+      type: b.type as any,
       isPrimary: b.isPrimary,
       isActive: b.isActive,
       categoryName: b.product.category?.name || undefined,

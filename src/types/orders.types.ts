@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentStatus, OrderSource, OrderChannel, PaymentMethod } from "@prisma/client";
+import { OrderStatus, PaymentStatus, OrderSource, OrderChannel, PaymentMethod } from "@/types/prisma-enums";
 
 export interface OrderFilterParams {
   storeId?: string;

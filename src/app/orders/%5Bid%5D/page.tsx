@@ -7,7 +7,7 @@ import { RefundModal } from "@/modules/orders/components/RefundModal";
 import { OrderService } from "@/modules/orders/services/order.service";
 import { RefundService } from "@/modules/orders/services/refund.service";
 import { OrderDetail } from "@/types/orders.types";
-import { PaymentMethod } from "@prisma/client";
+import { PaymentMethod } from "@/types/prisma-enums";
 
 export default function OrderDetailPage() {
   const params = useParams();

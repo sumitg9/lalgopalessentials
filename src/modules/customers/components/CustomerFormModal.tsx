@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CustomerDetail, CustomerFormValues } from "@/types/customer.types";
-import { CustomerType, CustomerStatus } from "@prisma/client";
+import { CustomerType, CustomerStatus } from "@/types/prisma-enums";
 import { normalizePhoneNumber } from "@/lib/phone-normalizer";
 
 interface CustomerFormModalProps {

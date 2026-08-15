@@ -1,4 +1,4 @@
-import { CouponType, DiscountType } from "@prisma/client";
+import { CouponType, DiscountType } from "@/types/prisma-enums";
 
 export type CouponErrorCode =
   | "COUPON_NOT_FOUND"

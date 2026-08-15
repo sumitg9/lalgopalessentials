@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ComboFormValues } from "@/types/promotions.types";
-import { ComboType } from "@prisma/client";
+import { ComboType } from "@/types/prisma-enums";
 
 interface ComboFormModalProps {
   open: boolean;

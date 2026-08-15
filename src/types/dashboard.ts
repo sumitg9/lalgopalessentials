@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentStatus } from "@prisma/client";
+import { OrderStatus, PaymentStatus } from "@/types/prisma-enums";
 
 export type DateRangeFilter =
   | "today"

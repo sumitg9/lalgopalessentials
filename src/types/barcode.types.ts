@@ -1,4 +1,4 @@
-import { BarcodeType } from "@prisma/client";
+import { BarcodeType } from "@/types/prisma-enums";
 
 export type ScanSource = "hardware" | "camera" | "manual";
 export type ScanStatus = "FOUND" | "NOT_FOUND" | "INACTIVE" | "INVALID";

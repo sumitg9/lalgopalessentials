@@ -1,4 +1,4 @@
-import { RewardTransactionType } from "@prisma/client";
+import { RewardTransactionType } from "@/types/prisma-enums";
 
 export interface LoyaltySummaryStats {
   totalMembers: number;
