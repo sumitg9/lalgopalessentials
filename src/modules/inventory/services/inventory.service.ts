@@ -341,13 +341,11 @@ export class InventoryService {
    * Retrieves single product inventory stock balance for a store.
    */
   static async getProductStock(storeId: string, productId: string, variantId?: string) {
-    const inv = await prisma.inventory.findUnique({
+    const inv = await prisma.inventory.findFirst({
       where: {
-        storeId_productId_variantId: {
-          storeId,
-          productId,
-          variantId: variantId || (null as any),
-        },
+        storeId,
+        productId,
+        variantId: variantId || null,
       },
       include: {
         product: { select: { name: true, sku: true, minimumStock: true, reorderQuantity: true, allowNegativeStock: true } },

@@ -12,6 +12,7 @@ import {
 import { validateBarcode } from "../validators/checksum-validator";
 import { InventoryService } from "@/modules/inventory/services/inventory.service";
 import { AuditService } from "@/services/audit.service";
+import { resolveStoreId } from "@/lib/store-resolver";
 
 export class BarcodeService {
   /**
@@ -36,11 +37,13 @@ export class BarcodeService {
       };
     }
 
+    const actualStoreId = await resolveStoreId(storeId);
+
     // 1. Exact Database Index Query on (storeId, barcode)
     const record = await prisma.barcode.findUnique({
       where: {
         storeId_barcode: {
-          storeId,
+          storeId: actualStoreId,
           barcode: trimmedCode,
         },
       },
@@ -57,14 +60,66 @@ export class BarcodeService {
       },
     });
 
-    // 2. Barcode Not Found
+    // 2. Fallback: If not found by exact barcode, search by SKU or Name!
     if (!record || record.product.deletedAt) {
+      const prod = await prisma.product.findFirst({
+        where: {
+          storeId: actualStoreId,
+          deletedAt: null,
+          OR: [
+            { sku: trimmedCode },
+            { name: { contains: trimmedCode } },
+          ],
+        },
+        include: {
+          category: { select: { name: true } },
+          brand: { select: { name: true } },
+          unit: { select: { name: true } },
+          images: { where: { isPrimary: true }, take: 1 },
+          barcodes: { take: 1 },
+        },
+      });
+
+      if (prod) {
+        const stockInfo = await InventoryService.getProductStock(actualStoreId, prod.id);
+        return {
+          code: trimmedCode,
+          source,
+          timestamp,
+          status: "FOUND",
+          message: "Product resolved by SKU/Name search",
+          product: {
+            id: prod.id,
+            name: prod.name,
+            sku: prod.sku,
+            sellingPrice: Number(prod.sellingPrice),
+            purchasePrice: Number(prod.purchasePrice),
+            mrp: Number(prod.mrp),
+            taxRate: Number(prod.taxRate),
+            unitName: prod.unit?.name || "PCS",
+            categoryName: prod.category?.name || undefined,
+            brandName: prod.brand?.name || undefined,
+            imageUrl: prod.images[0]?.url || undefined,
+          },
+          barcode: prod.barcodes[0]
+            ? {
+                id: prod.barcodes[0].id,
+                barcode: prod.barcodes[0].barcode,
+                type: prod.barcodes[0].type as any,
+                isPrimary: prod.barcodes[0].isPrimary,
+                isActive: prod.barcodes[0].isActive,
+              }
+            : undefined,
+          inventory: stockInfo,
+        };
+      }
+
       return {
         code: trimmedCode,
         source,
         timestamp,
         status: "NOT_FOUND",
-        message: `No product SKU found for barcode "${trimmedCode}" in this store`,
+        message: `No product SKU found for barcode or search term "${trimmedCode}" in this store`,
       };
     }
 
