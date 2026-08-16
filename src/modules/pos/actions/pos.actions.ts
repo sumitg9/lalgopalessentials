@@ -23,3 +23,15 @@ export async function closeRegisterAction(storeId: string, cashierId: string, cl
 export async function addCashMovementAction(storeId: string, cashierId: string, input: CashMovementInput) {
   return await RegisterService.addCashMovement(storeId, cashierId, input);
 }
+
+export async function listTransactionsAction(storeId: string, params: any = {}) {
+  return await POSService.listTransactions(storeId, params);
+}
+
+export async function getTransactionByIdAction(id: string, storeId: string) {
+  return await POSService.getTransactionById(id, storeId);
+}
+
+export async function voidSaleAction(storeId: string, userId: string, orderId: string, reason: string) {
+  return await POSService.voidSale(storeId, userId, orderId, reason);
+}

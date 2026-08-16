@@ -4,7 +4,7 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { POSTransactionTable } from "@/modules/pos/components/POSTransactionTable";
 import { ReceiptModal } from "@/modules/pos/components/ReceiptModal";
-import { POSService } from "@/modules/pos/services/pos.service";
+import { listTransactionsAction, getTransactionByIdAction, voidSaleAction } from "@/modules/pos/actions/pos.actions";
 import { POSTransactionListItem, POSFilterParams } from "@/types/pos.types";
 import { ReceiptData } from "@/modules/pos/services/receipt.service";
 
@@ -24,7 +24,7 @@ export default function POSTransactionsPage() {
   const fetchTransactions = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await POSService.listTransactions(storeId, filters);
+      const res = await listTransactionsAction(storeId, filters);
       setItems(res.items);
       setTotal(res.total);
       setTotalPages(res.totalPages);
@@ -40,22 +40,22 @@ export default function POSTransactionsPage() {
   }, [fetchTransactions]);
 
   const handleVoidOrder = async (orderId: string, reason: string) => {
-    await POSService.voidSale(storeId, userId, orderId, reason);
+    await voidSaleAction(storeId, userId, orderId, reason);
     fetchTransactions();
   };
 
   const handleReprintReceipt = async (orderId: string) => {
-    const order = await POSService.getTransactionById(orderId, storeId);
+    const order = await getTransactionByIdAction(orderId, storeId);
     setReceiptData({
       storeName: order.store.name,
       storeAddress: order.store.address || undefined,
       storePhone: order.store.phone || undefined,
       gstNumber: order.store.gstNumber || undefined,
       orderNumber: order.orderNumber,
-      createdAt: order.createdAt.toISOString(),
+      createdAt: order.createdAt instanceof Date ? order.createdAt.toISOString() : String(order.createdAt),
       cashierName: order.cashier.name,
       customerName: order.customer?.name || "Walk-in Customer",
-      items: order.items.map((i) => ({
+      items: order.items.map((i: any) => ({
         name: i.productNameSnapshot,
         sku: i.skuSnapshot,
         quantity: Number(i.quantity),
@@ -73,7 +73,7 @@ export default function POSTransactionsPage() {
       grandTotal: Number(order.total),
       paidAmount: Number(order.paidAmount),
       changeAmount: Number(order.changeAmount),
-      payments: order.payments.map((p) => ({ method: p.method, amount: Number(p.amount) })),
+      payments: order.payments.map((p: any) => ({ method: p.method, amount: Number(p.amount) })),
     });
     setReceiptModalOpen(true);
   };

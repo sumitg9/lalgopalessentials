@@ -10,7 +10,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ReceiptModal } from "@/modules/pos/components/ReceiptModal";
-import { POSService } from "@/modules/pos/services/pos.service";
+import { getTransactionByIdAction } from "@/modules/pos/actions/pos.actions";
 import { formatCurrency } from "@/lib/utils";
 import { ReceiptData } from "@/modules/pos/services/receipt.service";
 
@@ -25,7 +25,7 @@ export default function POSTransactionDetailPage() {
 
   React.useEffect(() => {
     if (id) {
-      POSService.getTransactionById(id, storeId).then((ord) => {
+      getTransactionByIdAction(id, storeId).then((ord) => {
         setOrder(ord);
         setReceiptData({
           storeName: ord.store.name,
@@ -33,7 +33,7 @@ export default function POSTransactionDetailPage() {
           storePhone: ord.store.phone || undefined,
           gstNumber: ord.store.gstNumber || undefined,
           orderNumber: ord.orderNumber,
-          createdAt: ord.createdAt.toISOString(),
+          createdAt: ord.createdAt instanceof Date ? ord.createdAt.toISOString() : String(ord.createdAt),
           cashierName: ord.cashier.name,
           customerName: ord.customer?.name || "Walk-in Customer",
           items: ord.items.map((i: any) => ({
