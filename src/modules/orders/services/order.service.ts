@@ -8,6 +8,7 @@ import {
   OrderDetail,
 } from "@/types/orders.types";
 import { AuditService } from "@/services/audit.service";
+import { resolveStoreId, resolveUserId } from "@/lib/store-resolver";
 
 export class OrderService {
   /**
@@ -42,11 +43,12 @@ export class OrderService {
     storeId: string,
     params: OrderFilterParams = {}
   ): Promise<OrderListResult> {
+    const actualStoreId = await resolveStoreId(storeId);
     const page = Math.max(1, params.page || 1);
     const pageSize = Math.min(100, Math.max(1, params.pageSize || 10));
     const skip = (page - 1) * pageSize;
 
-    const where: Prisma.OrderWhereInput = { storeId };
+    const where: Prisma.OrderWhereInput = { storeId: actualStoreId };
 
     if (params.search) {
       const q = params.search.trim();
@@ -135,8 +137,9 @@ export class OrderService {
    * Retrieves full Order details with item snapshots, payments, and refunds.
    */
   static async getOrderById(id: string, storeId: string): Promise<OrderDetail> {
+    const actualStoreId = await resolveStoreId(storeId);
     const o = await prisma.order.findFirst({
-      where: { id, storeId },
+      where: { id, storeId: actualStoreId },
       include: {
         store: { select: { name: true, address: true, phone: true, gstNumber: true } },
         cashier: { select: { name: true } },
@@ -237,7 +240,10 @@ export class OrderService {
    * Cancels an unpaid or pending Order.
    */
   static async cancelOrder(storeId: string, userId: string, orderId: string, reason: string) {
-    const order = await prisma.order.findFirst({ where: { id: orderId, storeId } });
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualUserId = await resolveUserId(userId);
+
+    const order = await prisma.order.findFirst({ where: { id: orderId, storeId: actualStoreId } });
     if (!order) throw new Error("Order record not found");
 
     if (!this.isValidStatusTransition(order.status as any, "CANCELLED")) {
@@ -253,8 +259,8 @@ export class OrderService {
     });
 
     await AuditService.logSecurityEvent({
-      storeId,
-      userId,
+      storeId: actualStoreId,
+      userId: actualUserId,
       action: "ORDER_CANCEL",
       entity: "Order",
       entityId: orderId,

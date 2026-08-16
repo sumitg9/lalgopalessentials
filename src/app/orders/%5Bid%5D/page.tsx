@@ -4,8 +4,7 @@ import * as React from "react";
 import { useParams } from "next/navigation";
 import { OrderDetailView } from "@/modules/orders/components/OrderDetailView";
 import { RefundModal } from "@/modules/orders/components/RefundModal";
-import { OrderService } from "@/modules/orders/services/order.service";
-import { RefundService } from "@/modules/orders/services/refund.service";
+import { getOrderByIdAction, createRefundAction, cancelOrderAction } from "@/modules/orders/actions/order.actions";
 import { OrderDetail } from "@/types/orders.types";
 import { PaymentMethod } from "@/types/prisma-enums";
 
@@ -22,7 +21,7 @@ export default function OrderDetailPage() {
   const fetchOrderDetail = React.useCallback(async () => {
     if (!id) return;
     try {
-      const res = await OrderService.getOrderById(id, storeId);
+      const res = await getOrderByIdAction(id, storeId);
       setOrder(res);
     } catch (_err) {
       setOrder(null);
@@ -37,7 +36,7 @@ export default function OrderDetailPage() {
     if (!order) return;
     setIsSubmittingRefund(true);
     try {
-      await RefundService.createRefund(storeId, userId, {
+      await createRefundAction(storeId, userId, {
         orderId: order.id,
         amount: input.amount,
         method: input.method,
@@ -58,7 +57,7 @@ export default function OrderDetailPage() {
     const reason = prompt("Enter cancellation reason:", "Customer requested cancellation");
     if (!reason) return;
     try {
-      await OrderService.cancelOrder(storeId, userId, order.id, reason);
+      await cancelOrderAction(storeId, userId, order.id, reason);
       fetchOrderDetail();
     } catch (err: any) {
       alert(err.message || "Failed to cancel order");

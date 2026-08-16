@@ -4,7 +4,7 @@ import * as React from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { OrderFilters } from "@/modules/orders/components/OrderFilters";
 import { OrderDirectoryTable } from "@/modules/orders/components/OrderDirectoryTable";
-import { OrderService } from "@/modules/orders/services/order.service";
+import { listOrdersAction } from "@/modules/orders/actions/order.actions";
 import { OrderFilterParams, OrderListItem } from "@/types/orders.types";
 
 export default function OrdersDirectoryPage() {
@@ -19,7 +19,7 @@ export default function OrdersDirectoryPage() {
   const fetchOrders = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await OrderService.listOrders(storeId, filters);
+      const res = await listOrdersAction(storeId, filters);
       setItems(res.items);
       setTotal(res.total);
       setTotalPages(res.totalPages);

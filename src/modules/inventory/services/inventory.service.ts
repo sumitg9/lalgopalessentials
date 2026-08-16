@@ -409,13 +409,11 @@ export class InventoryService {
     // 3. Execute Atomic Database Transaction
     return prisma.$transaction(async (tx) => {
       // Upsert Inventory Balance Record
-      const existingInv = await tx.inventory.findUnique({
+      const existingInv = await tx.inventory.findFirst({
         where: {
-          storeId_productId_variantId: {
-            storeId: actualStoreId,
-            productId,
-            variantId: variantId || (null as any),
-          },
+          storeId: actualStoreId,
+          productId,
+          variantId: variantId || null,
         },
       });
 
@@ -439,27 +437,27 @@ export class InventoryService {
       }
 
       // Update/Create Inventory record
-      const updatedInv = await tx.inventory.upsert({
-        where: {
-          storeId_productId_variantId: {
+      let updatedInv;
+      if (existingInv) {
+        updatedInv = await tx.inventory.update({
+          where: { id: existingInv.id },
+          data: {
+            quantity: new Prisma.Decimal(newQty),
+            averageCost: new Prisma.Decimal(newAvgCost),
+          },
+        });
+      } else {
+        updatedInv = await tx.inventory.create({
+          data: {
             storeId: actualStoreId,
             productId,
-            variantId: variantId || (null as any),
+            variantId: variantId || null,
+            quantity: new Prisma.Decimal(newQty),
+            reservedQuantity: new Prisma.Decimal(currentReserved),
+            averageCost: new Prisma.Decimal(newAvgCost),
           },
-        },
-        create: {
-          storeId: actualStoreId,
-          productId,
-          variantId: variantId || null,
-          quantity: new Prisma.Decimal(newQty),
-          reservedQuantity: new Prisma.Decimal(currentReserved),
-          averageCost: new Prisma.Decimal(newAvgCost),
-        },
-        update: {
-          quantity: new Prisma.Decimal(newQty),
-          averageCost: new Prisma.Decimal(newAvgCost),
-        },
-      });
+        });
+      }
 
       // Insert Immutable Stock Ledger Movement Entry
       const movement = await tx.inventoryTransaction.create({
@@ -568,15 +566,14 @@ export class InventoryService {
    * Allocates reserved stock for pending orders (`reservedQuantity += quantity`).
    */
   static async reserveStock(storeId: string, productId: string, quantity: number, variantId?: string) {
+    const actualStoreId = await resolveStoreId(storeId);
     const qtyToReserve = Math.abs(quantity);
     return prisma.$transaction(async (tx) => {
-      const inv = await tx.inventory.findUnique({
+      const inv = await tx.inventory.findFirst({
         where: {
-          storeId_productId_variantId: {
-            storeId,
-            productId,
-            variantId: variantId || (null as any),
-          },
+          storeId: actualStoreId,
+          productId,
+          variantId: variantId || null,
         },
       });
 
@@ -601,15 +598,14 @@ export class InventoryService {
    * Releases reserved stock (`reservedQuantity -= quantity`).
    */
   static async releaseStock(storeId: string, productId: string, quantity: number, variantId?: string) {
+    const actualStoreId = await resolveStoreId(storeId);
     const qtyToRelease = Math.abs(quantity);
     return prisma.$transaction(async (tx) => {
-      const inv = await tx.inventory.findUnique({
+      const inv = await tx.inventory.findFirst({
         where: {
-          storeId_productId_variantId: {
-            storeId,
-            productId,
-            variantId: variantId || (null as any),
-          },
+          storeId: actualStoreId,
+          productId,
+          variantId: variantId || null,
         },
       });
 
