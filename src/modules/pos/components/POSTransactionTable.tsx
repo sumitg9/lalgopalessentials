@@ -135,6 +135,17 @@ export function POSTransactionTable({
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        asChild
+                        className="h-7 px-2 text-[11px] gap-1 text-emerald-600 font-semibold"
+                      >
+                        <Link href={`/pos/transactions/${item.id}`}>
+                          <Eye className="h-3.5 w-3.5" /> View
+                        </Link>
+                      </Button>
+
                       <PermissionGate permission="pos.reprint_receipt">
                         <Button
                           variant="ghost"

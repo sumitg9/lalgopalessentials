@@ -120,11 +120,11 @@ export function OrderDirectoryTable({
                   <TableCell className="text-center">{getStatusBadge(item.status)}</TableCell>
                   <TableCell className="text-center">{getPaymentStatusBadge(item.paymentStatus)}</TableCell>
                   <TableCell className="text-right">
-                    <Link href={`/orders/${item.id}`}>
-                      <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] gap-1 font-semibold text-emerald-600">
+                    <Button variant="ghost" size="sm" asChild className="h-7 px-2 text-[11px] gap-1 font-semibold text-emerald-600">
+                      <Link href={`/orders/${item.id}`}>
                         <Eye className="h-3.5 w-3.5" /> View
-                      </Button>
-                    </Link>
+                      </Link>
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))
