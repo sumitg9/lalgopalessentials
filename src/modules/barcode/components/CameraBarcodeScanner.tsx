@@ -6,31 +6,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import { playBarcodeBeep } from "../hooks/use-barcode-scanner";
 
 interface CameraBarcodeScannerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onScan?: (code: string) => void;
   onDetected?: (code: string) => void;
-}
-
-// Play pleasant scan confirmation tone via Web Audio API
-function playScanBeep() {
-  try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextClass) return;
-    const ctx = new AudioContextClass();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(1760, ctx.currentTime);
-    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.12);
-  } catch (_e) {}
 }
 
 export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }: CameraBarcodeScannerProps) {
@@ -46,15 +28,17 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
 
   const scannerRef = React.useRef<Html5Qrcode | null>(null);
   const isStartingRef = React.useRef<boolean>(false);
+  const isScannedHandledRef = React.useRef<boolean>(false);
   const readerElementId = "html5-barcode-reader-viewport";
 
   const handleBarcodeScanned = React.useCallback(
     (decodedText: string) => {
-      if (!decodedText || !decodedText.trim()) return;
+      if (!decodedText || !decodedText.trim() || isScannedHandledRef.current) return;
+      isScannedHandledRef.current = true;
       const cleanCode = decodedText.trim();
 
       if (soundEnabled) {
-        playScanBeep();
+        playBarcodeBeep("success");
       }
 
       setLastScannedCode(cleanCode);
@@ -64,7 +48,7 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
 
       setTimeout(() => {
         onOpenChange(false);
-      }, 350);
+      }, 300);
     },
     [soundEnabled, onScan, onDetected, onOpenChange]
   );
@@ -90,6 +74,7 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
     setIsScanning(false);
     setTorchOn(false);
     setHasTorch(false);
+    isScannedHandledRef.current = false;
   }, []);
 
   // Initialize and start scanner with exact camera or environment fallback
@@ -98,6 +83,7 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
       if (isStartingRef.current) return;
       isStartingRef.current = true;
       setErrorMessage(null);
+      isScannedHandledRef.current = false;
 
       try {
         await stopAndClearScanner();
@@ -122,30 +108,35 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
             Html5QrcodeSupportedFormats.DATA_MATRIX,
           ],
           verbose: false,
+          experimentalFeatures: {
+            useBarCodeDetectorIfSupported: true,
+          },
         });
 
         scannerRef.current = html5Qrcode;
 
-        const cameraConfig = cameraId ? { deviceId: { exact: cameraId } } : { facingMode: "environment" };
+        const cameraConfig = cameraId
+          ? { deviceId: { exact: cameraId } }
+          : { facingMode: "environment" };
 
         await html5Qrcode.start(
           cameraConfig,
           {
-            fps: 15,
-            qrbox: (viewfinderWidth, viewfinderHeight) => {
-              const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-              return {
-                width: Math.floor(minEdge * 0.85),
-                height: Math.floor(minEdge * 0.55),
-              };
+            fps: 20, // 20 FPS frame rate for rapid detection of 1D barcodes
+            qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+              // Wide bounding box optimized for 1D linear product barcodes & 2D QR codes
+              const w = Math.min(viewfinderWidth * 0.9, 360);
+              const h = Math.min(viewfinderHeight * 0.65, 220);
+              return { width: Math.floor(w), height: Math.floor(h) };
             },
             aspectRatio: 1.333333,
+            disableFlip: false,
           },
           (decodedText) => {
             handleBarcodeScanned(decodedText);
           },
           (_error) => {
-            // Frame search tick
+            // Scanner tick
           }
         );
 
@@ -163,7 +154,7 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
         setIsScanning(false);
         setErrorMessage(
           err?.name === "NotAllowedError" || String(err).includes("Permission")
-            ? "Camera permission denied. Please allow camera access in browser permissions."
+            ? "Camera permission denied. Please allow camera access in your browser settings."
             : `Unable to access camera: ${err?.message || err || "Device camera not found"}`
         );
       } finally {
@@ -173,7 +164,7 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
     [handleBarcodeScanned, stopAndClearScanner]
   );
 
-  // Discover Available Cameras and start
+  // Discover Available Cameras and start once dialog animation finishes
   React.useEffect(() => {
     if (!open) {
       stopAndClearScanner();
@@ -181,7 +172,10 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
     }
 
     let isMounted = true;
+    setLastScannedCode(null);
+    isScannedHandledRef.current = false;
 
+    // Allow Radix dialog transition to finish before initializing HTML5 video canvas
     const timer = setTimeout(() => {
       Html5Qrcode.getCameras()
         .then((devices) => {
@@ -204,7 +198,7 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
         .catch(() => {
           if (isMounted) startScanner();
         });
-    }, 150);
+    }, 200);
 
     return () => {
       isMounted = false;
@@ -272,13 +266,24 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
 
         <div className="space-y-3 pt-1">
           {errorMessage && (
-            <div className="p-3 rounded-xl bg-destructive/15 border border-destructive/30 text-red-600 text-xs font-semibold flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{errorMessage}</span>
+            <div className="p-3 rounded-xl bg-destructive/15 border border-destructive/30 text-red-600 text-xs font-semibold flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => startScanner(selectedCameraId || undefined)}
+                className="h-7 px-2 text-[11px] gap-1 shrink-0"
+              >
+                <RefreshCw className="h-3 w-3" /> Retry
+              </Button>
             </div>
           )}
 
-          {/* Camera Selection Dropdown (if multiple available) */}
+          {/* Camera Selection Dropdown (if multiple lenses available) */}
           {cameras.length > 1 && (
             <div className="flex items-center gap-2 text-xs">
               <label className="font-semibold text-muted-foreground shrink-0">Camera Lens:</label>
@@ -300,17 +305,17 @@ export function CameraBarcodeScanner({ open, onOpenChange, onScan, onDetected }:
             </div>
           )}
 
-          {/* Single Camera Viewport Container */}
+          {/* Camera Viewport Container */}
           <div className="relative w-full aspect-4/3 rounded-xl bg-black overflow-hidden border shadow-inner flex items-center justify-center">
             <div
               id={readerElementId}
-              className="w-full h-full [&_video]:w-full [&_video]:h-full [&_video]:object-cover [&_canvas]:hidden"
+              className="w-full h-full [&_video]:w-full [&_video]:h-full [&_video]:object-cover"
             />
 
             {/* Target Reticle & Laser Overlay */}
             {isScanning && !lastScannedCode && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="relative w-[80%] h-[55%] border-2 border-emerald-400/80 rounded-xl shadow-2xl overflow-hidden">
+                <div className="relative w-[85%] h-[60%] border-2 border-emerald-400/80 rounded-xl shadow-2xl overflow-hidden">
                   <div className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-emerald-400" />
                   <div className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-emerald-400" />
                   <div className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-emerald-400" />
