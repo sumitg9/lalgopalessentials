@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { FolderTree, Plus, Edit, Trash2, ChevronRight, Folder, Loader2 } from "lucide-react";
+import { FolderTree, Plus, Edit, Trash2, ChevronRight, Folder, Loader2, AlertTriangle } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { CenteredLoader } from "@/components/ui/loading-spinner";
 
@@ -32,6 +32,11 @@ export function CategoryTree({ categories, isLoading = false, onSaveCategory, on
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editingCategory, setEditingCategory] = React.useState<CategoryTreeItem | null>(null);
 
+  // Delete Confirmation State
+  const [deleteModalOpen, setDeleteModalOpen] = React.useState(false);
+  const [categoryToDelete, setCategoryToDelete] = React.useState<CategoryTreeItem | null>(null);
+  const [isDeleting, setIsDeleting] = React.useState(false);
+
   const [name, setName] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [parentId, setParentId] = React.useState("");
@@ -57,6 +62,23 @@ export function CategoryTree({ categories, isLoading = false, onSaveCategory, on
     setIsActive(cat.isActive);
     setErrorMessage(null);
     setDialogOpen(true);
+  };
+
+  const openDeleteConfirm = (cat: CategoryTreeItem) => {
+    setCategoryToDelete(cat);
+    setDeleteModalOpen(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!categoryToDelete) return;
+    setIsDeleting(true);
+    try {
+      await onDeleteCategory(categoryToDelete.id, categoryToDelete.name);
+      setDeleteModalOpen(false);
+      setCategoryToDelete(null);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -122,10 +144,10 @@ export function CategoryTree({ categories, isLoading = false, onSaveCategory, on
                         <Button variant="ghost" size="sm" onClick={() => openCreate(root.id)} className="h-7 text-[11px] gap-1 text-emerald-600">
                           <Plus className="h-3 w-3" /> Subcategory
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => openEdit(root)} className="h-7 px-2">
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(root)} className="h-7 px-2" title="Edit category">
                           <Edit className="h-3.5 w-3.5" />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => onDeleteCategory(root.id, root.name)} className="h-7 px-2 text-destructive">
+                        <Button variant="ghost" size="sm" onClick={() => openDeleteConfirm(root)} className="h-7 px-2 text-destructive hover:bg-rose-50" title="Delete category">
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
@@ -142,10 +164,10 @@ export function CategoryTree({ categories, isLoading = false, onSaveCategory, on
                               <Badge variant="outline" className="text-[9px] py-0">{child._count?.products || 0} Products</Badge>
                             </div>
                             <div className="flex items-center gap-1">
-                              <Button variant="ghost" size="sm" onClick={() => openEdit(child)} className="h-6 px-1.5">
+                              <Button variant="ghost" size="sm" onClick={() => openEdit(child)} className="h-6 px-1.5" title="Edit subcategory">
                                 <Edit className="h-3 w-3" />
                               </Button>
-                              <Button variant="ghost" size="sm" onClick={() => onDeleteCategory(child.id, child.name)} className="h-6 px-1.5 text-destructive">
+                              <Button variant="ghost" size="sm" onClick={() => openDeleteConfirm(child)} className="h-6 px-1.5 text-destructive hover:bg-rose-50" title="Delete subcategory">
                                 <Trash2 className="h-3 w-3" />
                               </Button>
                             </div>
@@ -214,6 +236,60 @@ export function CategoryTree({ categories, isLoading = false, onSaveCategory, on
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2 text-rose-600">
+              <AlertTriangle className="h-5 w-5" />
+              <span>Delete Category</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs pt-1 text-slate-600">
+              Are you sure you want to delete category <strong>&quot;{categoryToDelete?.name}&quot;</strong>?
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 space-y-1 text-xs text-amber-900">
+            <p className="font-bold">What happens upon deletion:</p>
+            <ul className="list-disc list-inside space-y-0.5 text-[11px] text-amber-800">
+              <li>
+                <strong>{categoryToDelete?._count?.products || 0} product(s)</strong> assigned to this category will be safely unassigned (set to Uncategorized).
+              </li>
+              <li>Any subcategories will be detached and promoted to top-level categories.</li>
+            </ul>
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDeleteModalOpen(false)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+              className="gap-1 font-bold text-xs"
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Deleting...</span>
+                </>
+              ) : (
+                <span>Delete Category</span>
+              )}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

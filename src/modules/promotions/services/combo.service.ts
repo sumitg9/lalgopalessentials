@@ -89,4 +89,65 @@ export class ComboService {
 
     return combo;
   }
+
+  /**
+   * Toggles active/inactive status of a combo.
+   */
+  static async toggleComboStatus(storeId: string, userId: string, comboId: string, isActive: boolean) {
+    const combo = await prisma.combo.findFirst({
+      where: { id: comboId, storeId },
+    });
+
+    if (!combo) {
+      throw new Error("Combo bundle not found");
+    }
+
+    const updated = await prisma.combo.update({
+      where: { id: comboId },
+      data: { isActive },
+    });
+
+    await AuditService.logSecurityEvent({
+      storeId,
+      userId,
+      action: "COMBO_STATUS_CHANGE",
+      entity: "Combo",
+      entityId: comboId,
+      newValues: { isActive, name: combo.name },
+    });
+
+    return updated;
+  }
+
+  /**
+   * Deletes a combo bundle.
+   */
+  static async deleteCombo(storeId: string, userId: string, comboId: string) {
+    const combo = await prisma.combo.findFirst({
+      where: { id: comboId, storeId },
+    });
+
+    if (!combo) {
+      throw new Error("Combo bundle not found");
+    }
+
+    await prisma.comboItem.deleteMany({
+      where: { comboId },
+    });
+
+    const deleted = await prisma.combo.delete({
+      where: { id: comboId },
+    });
+
+    await AuditService.logSecurityEvent({
+      storeId,
+      userId,
+      action: "COMBO_DELETE",
+      entity: "Combo",
+      entityId: comboId,
+      oldValues: { name: combo.name },
+    });
+
+    return deleted;
+  }
 }

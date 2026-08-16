@@ -19,11 +19,23 @@ export class OrderService {
 
     switch (currentStatus) {
       case "DRAFT":
-        return ["PENDING", "COMPLETED", "CANCELLED"].includes(newStatus);
+        return ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"].includes(newStatus);
       case "HELD":
-        return ["DRAFT", "PENDING", "COMPLETED", "CANCELLED"].includes(newStatus);
+        return ["DRAFT", "PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"].includes(newStatus);
       case "PENDING":
+        return ["CONFIRMED", "PROCESSING", "COMPLETED", "CANCELLED"].includes(newStatus);
+      case "CONFIRMED":
+        return ["PROCESSING", "PACKED", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "COMPLETED", "CANCELLED"].includes(newStatus);
+      case "PROCESSING":
+        return ["PACKED", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "COMPLETED", "CANCELLED"].includes(newStatus);
+      case "PACKED":
+        return ["READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED", "CANCELLED"].includes(newStatus);
+      case "READY_FOR_PICKUP":
         return ["COMPLETED", "CANCELLED"].includes(newStatus);
+      case "OUT_FOR_DELIVERY":
+        return ["DELIVERED", "COMPLETED", "CANCELLED"].includes(newStatus);
+      case "DELIVERED":
+        return ["COMPLETED", "PARTIALLY_REFUNDED", "REFUNDED"].includes(newStatus);
       case "COMPLETED":
         return ["VOIDED", "PARTIALLY_REFUNDED", "REFUNDED"].includes(newStatus);
       case "PARTIALLY_REFUNDED":
@@ -34,6 +46,61 @@ export class OrderService {
       default:
         return false; // Terminal states
     }
+  }
+
+  /**
+   * Updates an Order's fulfillment/operational status and appends to OrderStatusHistory timeline.
+   */
+  static async updateOrderStatus(
+    storeId: string,
+    userId: string,
+    orderId: string,
+    newStatus: OrderStatus,
+    notes?: string
+  ) {
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualUserId = await resolveUserId(userId);
+
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, storeId: actualStoreId },
+    });
+    if (!order) throw new Error("Order record not found");
+
+    if (!this.isValidStatusTransition(order.status as any, newStatus)) {
+      throw new Error(`Invalid status transition from "${order.status}" to "${newStatus}"`);
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          status: newStatus,
+        },
+      });
+
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId,
+          status: newStatus,
+          notes: notes || `Order status updated to ${newStatus}`,
+          createdById: actualUserId,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          storeId: actualStoreId,
+          userId: actualUserId,
+          action: "ORDER_STATUS_UPDATE",
+          entity: "Order",
+          entityId: orderId,
+          oldValues: JSON.stringify({ status: order.status }),
+          newValues: JSON.stringify({ status: newStatus, notes }),
+        },
+      });
+
+      return updated;
+    });
   }
 
   /**
@@ -107,7 +174,7 @@ export class OrderService {
       storeName: o.store.name,
       source: o.source as any,
       channel: o.channel as any,
-      cashierName: o.cashier.name,
+      cashierName: o.cashier?.name || "Online / Self-Checkout",
       customerName: o.customer?.name || "Walk-in Customer",
       customerPhone: o.customer?.phone || null,
       itemCount: o.items.length,
@@ -184,8 +251,8 @@ export class OrderService {
       storeGst: o.store.gstNumber,
       source: o.source as any,
       channel: o.channel as any,
-      cashierId: o.cashierId,
-      cashierName: o.cashier.name,
+      cashierId: o.cashierId || null,
+      cashierName: o.cashier?.name || "Online / Self-Checkout",
       customerId: o.customerId,
       customerName: o.customer?.name || "Walk-in Customer",
       customerPhone: o.customer?.phone || null,

@@ -6,6 +6,7 @@ import { SessionProvider, useSession } from "next-auth/react";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { ToastProvider } from "@/components/ui/toast";
+import { PortalCartProvider } from "@/modules/portal/context/PortalCartContext";
 import { UserSession } from "@/types";
 
 interface RootLayoutWrapperProps {
@@ -14,6 +15,7 @@ interface RootLayoutWrapperProps {
 
 const AUTH_STANDALONE_ROUTES = [
   "/login",
+  "/register",
   "/forgot-password",
   "/reset-password",
   "/unauthorized",
@@ -27,9 +29,17 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
 
   const currentUser = session?.user as unknown as UserSession | undefined;
 
-  // Render standalone full-screen layout for authentication pages
-  if (pathname && AUTH_STANDALONE_ROUTES.includes(pathname)) {
-    return <main className="min-h-screen w-full bg-background">{children}</main>;
+  // Render clean, full-screen layout for Customer Portal & Auth pages
+  const isCustomerPortalRoute =
+    pathname &&
+    (pathname.startsWith("/shop") ||
+      pathname.startsWith("/cart") ||
+      pathname.startsWith("/checkout") ||
+      pathname.startsWith("/account") ||
+      AUTH_STANDALONE_ROUTES.includes(pathname));
+
+  if (isCustomerPortalRoute) {
+    return <main className="min-h-screen w-full bg-slate-50 text-slate-900 selection:bg-emerald-500 selection:text-white">{children}</main>;
   }
 
   return (
@@ -54,7 +64,7 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
             <AppSidebar
               currentUser={currentUser}
               collapsed={false}
-              onToggleCollapse={() => setMobileOpen(false)}
+              onToggleCollapse={() => setMobileOpen(!mobileOpen)}
             />
           </div>
         </div>
@@ -74,9 +84,11 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
 export function RootLayoutWrapper({ children }: RootLayoutWrapperProps) {
   return (
     <SessionProvider>
-      <ToastProvider>
-        <InnerLayout>{children}</InnerLayout>
-      </ToastProvider>
+      <PortalCartProvider>
+        <ToastProvider>
+          <InnerLayout>{children}</InnerLayout>
+        </ToastProvider>
+      </PortalCartProvider>
     </SessionProvider>
   );
 }

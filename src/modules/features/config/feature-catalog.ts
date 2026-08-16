@@ -3,6 +3,7 @@ export type FeatureCategory =
   | "Catalog & Pricing"
   | "Inventory & Stock"
   | "Promotions & Loyalty"
+  | "Customer Portal & Online"
   | "Procurement & Vendors"
   | "Analytics & Reports"
   | "Administration & System";
@@ -174,7 +175,80 @@ export const FEATURE_CATALOG: Record<string, FeatureDefinition> = {
     permissions: ["combos.view", "combos.create"],
   },
 
-  // --- 5. PROCUREMENT & VENDORS ---
+  // --- 5. CUSTOMER PORTAL & ONLINE ---
+  customer_portal: {
+    key: "customer_portal",
+    name: "Customer Self-Service Portal",
+    description: "Customer accounts, authentication, online product catalog browsing, addresses, and order history.",
+    category: "Customer Portal & Online",
+    defaultEnabled: true,
+    tier: "PROFESSIONAL",
+    dependencies: ["product_catalog", "customer_management"],
+    permissions: ["customers.view"],
+  },
+  online_ordering: {
+    key: "online_ordering",
+    name: "Online Ordering & Delivery Selection",
+    description: "Persistent shopping cart, home delivery address selection, store pickup, and checkout flow.",
+    category: "Customer Portal & Online",
+    defaultEnabled: true,
+    tier: "PROFESSIONAL",
+    dependencies: ["customer_portal", "inventory_management"],
+    permissions: ["orders.create"],
+  },
+  online_payment: {
+    key: "online_payment",
+    name: "Online Payment Gateways & Digital Wallets",
+    description: "Accept digital payments online via UPI, NetBanking, Cards, and Customer Wallet.",
+    category: "Customer Portal & Online",
+    defaultEnabled: true,
+    tier: "PROFESSIONAL",
+    dependencies: ["online_ordering"],
+    permissions: ["payments.create"],
+  },
+  customer_rewards: {
+    key: "customer_rewards",
+    name: "Loyalty Points Portal Redemption",
+    description: "Allows customers to view accumulated points ledger and redeem them directly towards online orders.",
+    category: "Customer Portal & Online",
+    defaultEnabled: true,
+    tier: "PROFESSIONAL",
+    dependencies: ["customer_portal", "loyalty_rewards"],
+    permissions: ["rewards.view"],
+  },
+  customer_cashback: {
+    key: "customer_cashback",
+    name: "Customer Wallet & Cashback System",
+    description: "Earn cashback on eligible orders and utilize wallet balance seamlessly at online and POS checkouts.",
+    category: "Customer Portal & Online",
+    defaultEnabled: true,
+    tier: "PROFESSIONAL",
+    dependencies: ["customer_portal"],
+    permissions: ["customers.view"],
+  },
+  customer_chatbot: {
+    key: "customer_chatbot",
+    name: "AI Customer Support Chatbot",
+    description: "Automated real-time customer assistance for store timings, order tracking, and product queries.",
+    category: "Customer Portal & Online",
+    defaultEnabled: true,
+    tier: "ENTERPRISE",
+    dependencies: ["customer_portal"],
+    permissions: ["customers.view"],
+    isBeta: true,
+  },
+  order_tracking: {
+    key: "order_tracking",
+    name: "Real-Time Order Tracking & Dispatch Timeline",
+    description: "Step-by-step milestone tracking from confirmed, packing, dispatch, to delivery arrival.",
+    category: "Customer Portal & Online",
+    defaultEnabled: true,
+    tier: "STARTER",
+    dependencies: ["online_ordering"],
+    permissions: ["orders.view"],
+  },
+
+  // --- 6. PROCUREMENT & VENDORS ---
   suppliers_purchases: {
     key: "suppliers_purchases",
     name: "Suppliers & Purchase Inward Orders",
@@ -186,7 +260,7 @@ export const FEATURE_CATALOG: Record<string, FeatureDefinition> = {
     permissions: ["suppliers.view", "purchases.view", "purchases.create"],
   },
 
-  // --- 6. ANALYTICS & REPORTS ---
+  // --- 7. ANALYTICS & REPORTS ---
   reports_analytics: {
     key: "reports_analytics",
     name: "Store Reports & Sales Analytics",
@@ -208,7 +282,7 @@ export const FEATURE_CATALOG: Record<string, FeatureDefinition> = {
     permissions: ["reports.export"],
   },
 
-  // --- 7. ADMINISTRATION & SYSTEM ---
+  // --- 8. ADMINISTRATION & SYSTEM ---
   audit_logging: {
     key: "audit_logging",
     name: "Security & Operation Audit Trail",

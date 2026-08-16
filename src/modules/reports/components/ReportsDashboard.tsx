@@ -158,20 +158,40 @@ export function ReportsDashboard({
           </CardContent>
         </Card>
 
+        {/* Gross Profit & FIFO COGS */}
+        <Card className="border-l-4 border-l-emerald-600 bg-emerald-50/30 dark:bg-emerald-950/10">
+          <CardContent className="p-4 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold">
+              <span className="text-emerald-800 dark:text-emerald-300 font-bold">FIFO Gross Profit</span>
+              <div className="h-8 w-8 rounded-lg bg-emerald-500/20 text-emerald-700 flex items-center justify-center">
+                <TrendingUp className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-black tracking-tight text-emerald-700 dark:text-emerald-400 font-mono">
+              {formatCurrency(sales.grossProfit || 0)}
+            </div>
+            <div className="text-[11px] text-muted-foreground flex items-center justify-between">
+              <span>FIFO COGS: {formatCurrency(sales.totalCOGS || 0)}</span>
+              <span className="font-bold text-emerald-700 font-mono">{sales.grossMarginPercent || 0}% margin</span>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Stock Inventory Valuation */}
         <Card className="border-l-4 border-l-purple-500">
           <CardContent className="p-4 space-y-1">
             <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold">
-              <span>Stock Valuation (Retail)</span>
+              <span>FIFO Stock Valuation</span>
               <div className="h-8 w-8 rounded-lg bg-purple-500/10 text-purple-600 flex items-center justify-center">
                 <Layers className="h-4 w-4" />
               </div>
             </div>
             <div className="text-2xl font-black tracking-tight text-foreground font-mono">
-              {formatCurrency(inventory.totalRetailValue)}
+              {formatCurrency(inventory.totalCostValue)}
             </div>
-            <div className="text-[11px] text-muted-foreground">
-              Cost: {formatCurrency(inventory.totalCostValue)} ({inventory.totalSkus} SKUs)
+            <div className="text-[11px] text-muted-foreground flex items-center justify-between">
+              <span>Retail: {formatCurrency(inventory.totalRetailValue)}</span>
+              <span className="text-purple-600 font-semibold">{inventory.totalQuantity} units</span>
             </div>
           </CardContent>
         </Card>

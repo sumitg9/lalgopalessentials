@@ -11,6 +11,7 @@ import {
 import { calculateCartTotals, calculateLineItemTotals } from "../utils/pos-calculator";
 import { PaymentService } from "./payment.service";
 import { InventoryService } from "@/modules/inventory/services/inventory.service";
+import { InventoryCostingService } from "@/modules/inventory/services/inventory-costing.service";
 import { AuditService } from "@/services/audit.service";
 import { resolveStoreId, resolveUserId } from "@/lib/store-resolver";
 import { SettingsService } from "@/modules/settings/services/settings.service";
@@ -187,10 +188,11 @@ export class POSService {
           },
         });
 
-        // B. Create OrderItem Snapshots
+        // B. Create OrderItem Snapshots and perform FIFO Batch Costing
         for (const ci of cartItems) {
           const line = calculateLineItemTotals(ci.unitPrice, ci.quantity, ci.lineDiscount, ci.taxRate, isGstEnabled);
-          await tx.orderItem.create({
+          
+          const orderItem = await tx.orderItem.create({
             data: {
               orderId: order.id,
               productId: ci.productId,
@@ -205,6 +207,33 @@ export class POSService {
               taxRate: new Prisma.Decimal(isGstEnabled ? ci.taxRate : 0),
               taxAmount: new Prisma.Decimal(line.lineTax),
               total: new Prisma.Decimal(line.lineTotal),
+            },
+          });
+
+          // Perform FIFO batch consumption
+          const fifoResult = await InventoryCostingService.consumeFIFO(
+            {
+              storeId: actualStoreId,
+              productId: ci.productId,
+              variantId: ci.variantId || null,
+              quantity: ci.quantity,
+              orderItemId: orderItem.id,
+              allowNegativeStock: ci.allowNegativeStock,
+            },
+            tx
+          );
+
+          // Update OrderItem with exact historical COGS, unitCost, and gross profit
+          const cogs = new Prisma.Decimal(fifoResult.totalCOGS);
+          const unitCost = new Prisma.Decimal(fifoResult.averageUnitCost);
+          const grossProfit = new Prisma.Decimal(line.lineTotal).sub(cogs);
+
+          await tx.orderItem.update({
+            where: { id: orderItem.id },
+            data: {
+              unitCost,
+              cogs,
+              grossProfit,
             },
           });
         }
@@ -433,7 +462,7 @@ export class POSService {
       orderNumber: o.orderNumber,
       clientTransactionId: o.clientTransactionId,
       storeId: o.storeId,
-      cashierName: o.cashier.name,
+      cashierName: o.cashier?.name || "Online Cashier",
       customerName: o.customer?.name || "Walk-in Customer",
       itemCount: o.items.length,
       subtotal: Number(o.subtotal),

@@ -3,6 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
 import { RoleName, UserSession } from "@/types";
+import { checkRateLimit, clearRateLimit } from "@/lib/rate-limit";
 
 const DEMO_ADMIN_EMAIL = "admin@lalgopal.com";
 const DEMO_ADMIN_PASS = "AdminPass123!";
@@ -23,10 +24,21 @@ const ALL_SUPER_ADMIN_PERMISSIONS = [
   "suppliers.view", "suppliers.create", "suppliers.update", "suppliers.delete",
   "purchases.view", "purchases.create", "purchases.update", "purchases.receive",
   "reports.view", "reports.export",
-  "users.view", "users.create", "users.update", "users.delete",
-  "roles.view", "roles.manage",
+  "users.view", "users.create", "users.update", "users.delete", "users.manage_permissions",
+  "roles.view", "roles.create", "roles.update", "roles.delete",
   "settings.view", "settings.update",
   "audit.view",
+  "portal.access", "portal.orders", "portal.cart", "portal.checkout", "portal.profile", "portal.rewards", "portal.cashback",
+];
+
+const DEFAULT_CUSTOMER_PERMISSIONS = [
+  "portal.access",
+  "portal.orders",
+  "portal.cart",
+  "portal.checkout",
+  "portal.profile",
+  "portal.rewards",
+  "portal.cashback",
 ];
 
 export const authOptions: NextAuthOptions = {
@@ -42,20 +54,32 @@ export const authOptions: NextAuthOptions = {
     CredentialsProvider({
       name: "Credentials",
       credentials: {
-        email: { label: "Email", type: "email" },
+        email: { label: "Email or Phone", type: "text" },
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
-          throw new Error("Invalid credentials format");
+          throw new Error("Please enter your email/phone and password");
         }
 
-        const email = credentials.email.toLowerCase().trim();
+        const rawIdentifier = credentials.email.trim();
+        const normalizedEmail = rawIdentifier.toLowerCase();
 
-        // 1. Try DB lookup first if database is online
+        // Rate Limiting Check (Brute-force protection: max 5 attempts per 15 mins)
+        const rateLimit = checkRateLimit(normalizedEmail, 5, 15 * 60 * 1000);
+        if (!rateLimit.allowed) {
+          throw new Error(`Too many login attempts. Please try again in ${rateLimit.retryAfterSeconds} seconds.`);
+        }
+
+        // 1. Try DB lookup first by Email OR Phone
         try {
-          const user = await prisma.user.findUnique({
-            where: { email },
+          const user = await prisma.user.findFirst({
+            where: {
+              OR: [
+                { email: normalizedEmail },
+                { phone: rawIdentifier },
+              ],
+            },
             include: {
               userRoles: {
                 include: {
@@ -71,22 +95,27 @@ export const authOptions: NextAuthOptions = {
                 },
               },
               userStores: true,
+              customer: true,
             },
           });
 
           if (user && user.isActive && user.deletedAt === null) {
             const isValidPassword = await verifyPassword(credentials.password, user.passwordHash);
             if (isValidPassword) {
+              // Clear rate limit tracker on successful login
+              clearRateLimit(normalizedEmail);
+
               await prisma.user.update({
                 where: { id: user.id },
                 data: { lastLoginAt: new Date() },
               }).catch(() => {});
 
               const defaultStore = user.userStores.find((us) => us.isDefault) || user.userStores[0];
-              const storeId = defaultStore?.storeId || "store_delhi_01";
+              const storeId = defaultStore?.storeId || user.customer?.storeId || "cmsu2u68y0000r6yo5x12tu79";
               const roles: RoleName[] = user.userRoles.map((ur) => ur.role.name as RoleName);
               const permissionsSet = new Set<string>();
 
+              // Populate RBAC permissions
               user.userRoles.forEach((ur) => {
                 ur.role.rolePermissions.forEach((rp) => {
                   if (rp.permission?.name) {
@@ -94,6 +123,11 @@ export const authOptions: NextAuthOptions = {
                   }
                 });
               });
+
+              // If user has CUSTOMER role, automatically ensure customer portal permissions
+              if (roles.includes("CUSTOMER") && permissionsSet.size === 0) {
+                DEFAULT_CUSTOMER_PERMISSIONS.forEach((p) => permissionsSet.add(p));
+              }
 
               return {
                 id: user.id,
@@ -114,14 +148,15 @@ export const authOptions: NextAuthOptions = {
         }
 
         // 2. Demo Admin Fallback Authentication
-        if (email === DEMO_ADMIN_EMAIL && credentials.password === DEMO_ADMIN_PASS) {
+        if (normalizedEmail === DEMO_ADMIN_EMAIL && credentials.password === DEMO_ADMIN_PASS) {
+          clearRateLimit(normalizedEmail);
           return {
             id: "usr_admin_demo",
             name: "System Super Admin",
             email: DEMO_ADMIN_EMAIL,
             phone: "+91 99999 88888",
             image: null,
-            storeId: "store_delhi_01",
+            storeId: "cmsu2u68y0000r6yo5x12tu79",
             roles: ["SUPER_ADMIN", "STORE_ADMIN"],
             permissions: ALL_SUPER_ADMIN_PERMISSIONS,
             isSuperAdmin: true,
@@ -129,7 +164,7 @@ export const authOptions: NextAuthOptions = {
           };
         }
 
-        throw new Error("Invalid email or password");
+        throw new Error("Invalid email/phone or password");
       },
     }),
   ],
@@ -140,6 +175,7 @@ export const authOptions: NextAuthOptions = {
         token.id = u.id;
         token.name = u.name;
         token.email = u.email;
+        token.phone = u.phone;
         token.storeId = u.storeId;
         token.roles = u.roles;
         token.permissions = u.permissions;
@@ -154,6 +190,7 @@ export const authOptions: NextAuthOptions = {
           id: token.id as string,
           name: token.name as string,
           email: token.email as string,
+          phone: token.phone as string | undefined,
           storeId: token.storeId as string,
           roles: (token.roles as RoleName[]) || [],
           permissions: (token.permissions as string[]) || [],

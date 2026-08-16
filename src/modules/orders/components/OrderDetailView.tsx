@@ -51,7 +51,7 @@ export function OrderDetailView({ order, onOpenRefundModal, onCancelOrder }: Ord
       gstNumber: order.storeGst || undefined,
       orderNumber: order.orderNumber,
       createdAt: order.createdAt,
-      cashierName: order.cashierName,
+      cashierName: order.cashierName || "Online Cashier",
       customerName: order.customerName,
       items: order.items.map((i) => ({
         name: i.productNameSnapshot,

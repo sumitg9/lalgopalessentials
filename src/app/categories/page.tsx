@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSession } from "next-auth/react";
 import { CategoryTree, CategoryTreeItem } from "@/modules/products/components/CategoryTree";
 import {
   listCategoriesAction,
@@ -8,11 +9,14 @@ import {
   updateCategoryAction,
   deleteCategoryAction,
 } from "@/modules/products/actions/category.actions";
+import { useToast } from "@/components/ui/toast";
 
 export default function CategoriesPage() {
+  const { data: session } = useSession();
+  const { addToast } = useToast();
   const [categories, setCategories] = React.useState<CategoryTreeItem[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
-  const storeId = "store_delhi_01";
+  const storeId = (session?.user as any)?.storeId || "cmsu2u68y0000r6yo5x12tu79";
 
   const fetchCategories = React.useCallback(async () => {
     setIsLoading(true);
@@ -30,19 +34,35 @@ export default function CategoriesPage() {
     fetchCategories();
   }, [fetchCategories]);
 
-  const handleSaveCategory = async (data: { id?: string; name: string; description?: string; parentId?: string; isActive: boolean }) => {
-    if (data.id) {
-      await updateCategoryAction(data.id, storeId, data as any);
-    } else {
-      await createCategoryAction(storeId, data as any);
+  const handleSaveCategory = async (data: {
+    id?: string;
+    name: string;
+    description?: string;
+    parentId?: string;
+    isActive: boolean;
+  }) => {
+    try {
+      if (data.id) {
+        await updateCategoryAction(data.id, storeId, data as any);
+        addToast({ type: "success", title: "Category Updated", description: `Category "${data.name}" updated successfully.` });
+      } else {
+        await createCategoryAction(storeId, data as any);
+        addToast({ type: "success", title: "Category Created", description: `Category "${data.name}" created successfully.` });
+      }
+      fetchCategories();
+    } catch (err: any) {
+      addToast({ type: "error", title: "Save Failed", description: err.message || "Failed to save category" });
+      throw err;
     }
-    fetchCategories();
   };
 
   const handleDeleteCategory = async (id: string, name: string) => {
-    if (confirm(`Are you sure you want to delete category "${name}"?`)) {
+    try {
       await deleteCategoryAction(id);
+      addToast({ type: "success", title: "Category Deleted", description: `Category "${name}" removed successfully.` });
       fetchCategories();
+    } catch (err: any) {
+      addToast({ type: "error", title: "Deletion Failed", description: err.message || `Failed to delete category "${name}"` });
     }
   };
 

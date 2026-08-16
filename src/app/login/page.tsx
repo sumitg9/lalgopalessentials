@@ -5,13 +5,14 @@ import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { z } from "zod";
-import { Store, Eye, EyeOff, Lock, Mail, Loader2, AlertCircle, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Store, Eye, EyeOff, Lock, User, Loader2, AlertCircle, Sparkles, CheckCircle2 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const loginSchema = z.object({
-  email: z.string().min(1, "Email is required").email("Please enter a valid email address"),
+  identifier: z.string().min(1, "Email or phone number is required"),
   password: z.string().min(1, "Password is required"),
 });
 
@@ -19,8 +20,9 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+  const isRegistered = searchParams.get("registered") === "true";
 
-  const [email, setEmail] = React.useState("admin@lalgopal.com");
+  const [identifier, setIdentifier] = React.useState("admin@lalgopal.com");
   const [password, setPassword] = React.useState("AdminPass123!");
   const [showPassword, setShowPassword] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
@@ -33,7 +35,7 @@ function LoginForm() {
     setFieldErrors({});
 
     // Client-side Zod Validation
-    const validation = loginSchema.safeParse({ email, password });
+    const validation = loginSchema.safeParse({ identifier, password });
     if (!validation.success) {
       const formattedErrors: Record<string, string> = {};
       validation.error.errors.forEach((err) => {
@@ -48,22 +50,25 @@ function LoginForm() {
     try {
       const result = await signIn("credentials", {
         redirect: false,
-        email,
+        email: identifier.trim(),
         password,
       });
 
       if (result?.error) {
         if (result.error.includes("InactiveAccount")) {
-          setErrorMessage("Your account is inactive. Please contact your store administrator.");
+          setErrorMessage("Your account is inactive. Please contact store support.");
         } else {
-          setErrorMessage("Invalid email or password.");
+          setErrorMessage(result.error);
         }
         setIsLoading(false);
-      } else if (result?.ok) {
+        return;
+      }
+
+      if (result?.ok) {
         router.push(callbackUrl);
         router.refresh();
       }
-    } catch (err) {
+    } catch (_err) {
       setErrorMessage("An unexpected authentication error occurred. Please try again.");
       setIsLoading(false);
     }
@@ -72,37 +77,48 @@ function LoginForm() {
   return (
     <Card className="border-slate-800 bg-slate-900/90 text-white shadow-2xl backdrop-blur-xl">
       <CardHeader className="space-y-1 pb-4">
-        <CardTitle className="text-xl font-bold text-center">Sign In</CardTitle>
+        <CardTitle className="text-xl font-bold tracking-tight text-center">Account Sign In</CardTitle>
         <CardDescription className="text-center text-slate-400 text-xs">
-          Enter your store credentials to access your terminal session
+          Sign in to access your store portal or terminal
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Global Error Banner */}
-          {errorMessage && (
-            <div className="flex items-start space-x-3 rounded-lg bg-destructive/15 p-3 text-xs text-red-400 border border-destructive/30 animate-in fade-in-0">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
+      <CardContent className="space-y-4">
+        {/* Registration Success Banner */}
+        {isRegistered && (
+          <div className="flex items-center gap-2 rounded-lg bg-emerald-500/10 p-3 text-xs text-emerald-400 border border-emerald-500/20 animate-in fade-in-0">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+            <span>Account created successfully! Please sign in with your credentials.</span>
+          </div>
+        )}
 
-          {/* Email Field */}
+        {/* Global Error Banner */}
+        {errorMessage && (
+          <div className="flex items-center gap-2 rounded-lg bg-rose-500/10 p-3 text-xs text-rose-400 border border-rose-500/20 animate-in fade-in-0">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Email / Phone Field */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">Email Address</label>
+            <label className="text-xs font-semibold text-slate-300">Email or Mobile Number</label>
             <div className="relative">
-              <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
-                type="email"
-                placeholder="name@lalgopal.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                type="text"
+                placeholder="name@example.com or 9832017554"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                className={`pl-9 bg-slate-950/60 border-slate-800 text-slate-100 placeholder:text-slate-500 focus-visible:ring-emerald-500 ${
+                  fieldErrors.identifier ? "border-rose-500 focus-visible:ring-rose-500" : ""
+                }`}
                 disabled={isLoading}
-                className="pl-9 bg-slate-950/60 border-slate-800 text-white placeholder:text-slate-500 focus:border-emerald-500 text-sm h-11"
+                autoComplete="username"
               />
             </div>
-            {fieldErrors.email && (
-              <p className="text-[11px] text-red-400 font-medium">{fieldErrors.email}</p>
+            {fieldErrors.identifier && (
+              <p className="text-[11px] font-medium text-rose-400">{fieldErrors.identifier}</p>
             )}
           </div>
 
@@ -110,30 +126,37 @@ function LoginForm() {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-slate-300">Password</label>
-              <a href="/forgot-password" className="text-xs text-emerald-400 hover:underline">
+              <Link
+                href="/forgot-password"
+                className="text-[11px] text-emerald-400 hover:text-emerald-300 transition-colors"
+              >
                 Forgot password?
-              </a>
+              </Link>
             </div>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
+                placeholder="••••••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                className={`pl-9 pr-9 bg-slate-950/60 border-slate-800 text-slate-100 placeholder:text-slate-500 focus-visible:ring-emerald-500 ${
+                  fieldErrors.password ? "border-rose-500 focus-visible:ring-rose-500" : ""
+                }`}
                 disabled={isLoading}
-                className="pl-9 pr-10 bg-slate-950/60 border-slate-800 text-white placeholder:text-slate-500 focus:border-emerald-500 text-sm h-11"
+                autoComplete="current-password"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition-colors"
+                tabIndex={-1}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
             {fieldErrors.password && (
-              <p className="text-[11px] text-red-400 font-medium">{fieldErrors.password}</p>
+              <p className="text-[11px] font-medium text-rose-400">{fieldErrors.password}</p>
             )}
           </div>
 
@@ -147,18 +170,26 @@ function LoginForm() {
             {isLoading ? (
               <div className="flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Authenticating...</span>
+                <span>Signing In...</span>
               </div>
             ) : (
-              "Authenticate & Launch Terminal"
+              "Sign In to Account"
             )}
           </Button>
+
+          {/* Register Link */}
+          <div className="pt-2 text-center text-xs text-slate-400">
+            <span>New customer? </span>
+            <Link href="/register" className="font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
+              Create an Account
+            </Link>
+          </div>
         </form>
       </CardContent>
       <CardFooter className="flex flex-col items-center justify-center border-t border-slate-800/80 pt-4 text-xs text-slate-400">
         <div className="flex items-center gap-1.5 text-[11px]">
           <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-          <span>Demo Account:</span>
+          <span>Demo Staff Account:</span>
           <code className="text-emerald-300 font-mono">admin@lalgopal.com</code> / <code className="text-emerald-300 font-mono">AdminPass123!</code>
         </div>
       </CardFooter>
@@ -177,7 +208,7 @@ export default function LoginPage() {
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">LALGOPAL ESSENTIALS</h1>
           <p className="text-xs font-semibold text-emerald-400 tracking-wider uppercase">
-            Departmental Store POS & Management Terminal
+            Siliguri — Departmental Store & Customer Portal
           </p>
         </div>
 

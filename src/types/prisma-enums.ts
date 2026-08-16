@@ -5,6 +5,7 @@ export const RoleName = {
   CASHIER: "CASHIER",
   INVENTORY_MANAGER: "INVENTORY_MANAGER",
   ACCOUNTANT: "ACCOUNTANT",
+  CUSTOMER: "CUSTOMER",
 } as const;
 export type RoleName = (typeof RoleName)[keyof typeof RoleName];
 
@@ -12,6 +13,12 @@ export const OrderStatus = {
   DRAFT: "DRAFT",
   HELD: "HELD",
   PENDING: "PENDING",
+  CONFIRMED: "CONFIRMED",
+  PROCESSING: "PROCESSING",
+  PACKED: "PACKED",
+  READY_FOR_PICKUP: "READY_FOR_PICKUP",
+  OUT_FOR_DELIVERY: "OUT_FOR_DELIVERY",
+  DELIVERED: "DELIVERED",
   COMPLETED: "COMPLETED",
   CANCELLED: "CANCELLED",
   VOIDED: "VOIDED",
@@ -24,8 +31,10 @@ export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
 
 export const OrderSource = {
   POS: "POS",
+  CUSTOMER_PORTAL: "CUSTOMER_PORTAL",
   ONLINE: "ONLINE",
   PHONE: "PHONE",
+  ADMIN: "ADMIN",
   MANUAL: "MANUAL",
   OTHER: "OTHER",
 } as const;
@@ -33,6 +42,8 @@ export type OrderSource = (typeof OrderSource)[keyof typeof OrderSource];
 
 export const OrderChannel = {
   IN_STORE: "IN_STORE",
+  ONLINE_PICKUP: "ONLINE_PICKUP",
+  ONLINE_DELIVERY: "ONLINE_DELIVERY",
   ONLINE: "ONLINE",
   DELIVERY: "DELIVERY",
   PICKUP: "PICKUP",
@@ -41,8 +52,11 @@ export type OrderChannel = (typeof OrderChannel)[keyof typeof OrderChannel];
 
 export const PaymentStatus = {
   UNPAID: "UNPAID",
+  PENDING: "PENDING",
+  AUTHORIZED: "AUTHORIZED",
   PARTIAL: "PARTIAL",
   PAID: "PAID",
+  FAILED: "FAILED",
   REFUNDED: "REFUNDED",
   PARTIALLY_REFUNDED: "PARTIALLY_REFUNDED",
 } as const;
@@ -53,11 +67,22 @@ export const PaymentMethod = {
   CARD: "CARD",
   UPI: "UPI",
   WALLET: "WALLET",
+  CASHBACK: "CASHBACK",
+  NET_BANKING: "NET_BANKING",
   BANK_TRANSFER: "BANK_TRANSFER",
   CREDIT: "CREDIT",
   OTHER: "OTHER",
 } as const;
 export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
+
+export const CashbackTransactionType = {
+  EARNED: "EARNED",
+  USED: "USED",
+  EXPIRED: "EXPIRED",
+  REFUNDED: "REFUNDED",
+  ADJUSTED: "ADJUSTED",
+} as const;
+export type CashbackTransactionType = (typeof CashbackTransactionType)[keyof typeof CashbackTransactionType];
 
 export const InventoryTransactionType = {
   OPENING_STOCK: "OPENING_STOCK",

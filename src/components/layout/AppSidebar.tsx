@@ -58,6 +58,14 @@ const SIDEBAR_SECTIONS: NavSection[] = [
     ],
   },
   {
+    title: "Customer Storefront",
+    items: [
+      { title: "Online Catalog (Shop)", href: "/shop", icon: "ShoppingBag", badge: "Store" },
+      { title: "Customer Dashboard", href: "/account", icon: "Users" },
+      { title: "Shopping Cart", href: "/cart", icon: "ShoppingCart" },
+    ],
+  },
+  {
     title: "Sales & POS",
     items: [
       { title: "POS Terminal", href: "/pos", icon: "ShoppingBag", featureKey: "pos", requiredPermission: "pos.access", badge: "Live" },

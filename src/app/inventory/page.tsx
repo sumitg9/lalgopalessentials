@@ -10,6 +10,7 @@ import { InventoryTable } from "@/modules/inventory/components/InventoryTable";
 import { InventoryFilters } from "@/modules/inventory/components/InventoryFilters";
 import { StockAdjustmentDialog } from "@/modules/inventory/components/StockAdjustmentDialog";
 import { StoreTransferDialog } from "@/modules/inventory/components/StoreTransferDialog";
+import { ProductBatchModal } from "@/modules/inventory/components/ProductBatchModal";
 import { getInventoryListAction, getValuationSummaryAction, adjustStockAction, transferStockAction } from "@/modules/inventory/actions/inventory.actions";
 import { listCategoriesAction } from "@/modules/products/actions/category.actions";
 import { listBrandsAction } from "@/modules/products/actions/brand.actions";
@@ -36,6 +37,8 @@ export default function InventoryPage() {
   const [selectedAdjustItem, setSelectedAdjustItem] = React.useState<InventoryListItem | null>(null);
   const [adjustDialogOpen, setAdjustDialogOpen] = React.useState(false);
   const [transferDialogOpen, setTransferDialogOpen] = React.useState(false);
+  const [selectedBatchItem, setSelectedBatchItem] = React.useState<InventoryListItem | null>(null);
+  const [batchModalOpen, setBatchModalOpen] = React.useState(false);
 
   const storeId = "store_delhi_01";
   const userId = "usr_admin";
@@ -195,6 +198,10 @@ export default function InventoryPage() {
           setSelectedAdjustItem(item);
           setAdjustDialogOpen(true);
         }}
+        onViewBatches={(item) => {
+          setSelectedBatchItem(item);
+          setBatchModalOpen(true);
+        }}
       />
 
       {/* Stock Adjustment Dialog */}
@@ -204,6 +211,18 @@ export default function InventoryPage() {
         onOpenChange={setAdjustDialogOpen}
         onSubmit={handleAdjustSubmit}
       />
+
+      {/* FIFO Batch Details Modal */}
+      {selectedBatchItem && (
+        <ProductBatchModal
+          open={batchModalOpen}
+          onOpenChange={setBatchModalOpen}
+          productId={selectedBatchItem.productId}
+          productName={selectedBatchItem.productName}
+          sku={selectedBatchItem.sku}
+          storeId={storeId}
+        />
+      )}
 
       {/* Inter-Store Transfer Dialog */}
       <StoreTransferDialog

@@ -201,4 +201,106 @@ export class CouponService {
 
     return coupon;
   }
+
+  /**
+   * Toggles active/inactive state of a coupon.
+   */
+  static async toggleCouponStatus(storeId: string, userId: string, couponId: string, isActive: boolean) {
+    const coupon = await prisma.coupon.findFirst({
+      where: { id: couponId, storeId },
+    });
+
+    if (!coupon) {
+      throw new Error("Coupon not found");
+    }
+
+    const updated = await prisma.coupon.update({
+      where: { id: couponId },
+      data: { isActive },
+    });
+
+    await AuditService.logSecurityEvent({
+      storeId,
+      userId,
+      action: "COUPON_STATUS_CHANGE",
+      entity: "Coupon",
+      entityId: couponId,
+      newValues: { isActive, code: coupon.code },
+    });
+
+    return updated;
+  }
+
+  /**
+   * Updates an existing coupon.
+   */
+  static async updateCoupon(storeId: string, userId: string, couponId: string, input: Partial<CouponFormValues>) {
+    const coupon = await prisma.coupon.findFirst({
+      where: { id: couponId, storeId },
+    });
+
+    if (!coupon) {
+      throw new Error("Coupon not found");
+    }
+
+    const updated = await prisma.coupon.update({
+      where: { id: couponId },
+      data: {
+        ...(input.type ? { type: input.type } : {}),
+        ...(input.value !== undefined ? { value: new Prisma.Decimal(input.value) } : {}),
+        ...(input.minPurchase !== undefined ? { minPurchase: new Prisma.Decimal(input.minPurchase) } : {}),
+        ...(input.maxDiscount !== undefined ? { maxDiscount: input.maxDiscount ? new Prisma.Decimal(input.maxDiscount) : null } : {}),
+        ...(input.startDate ? { startDate: new Date(input.startDate) } : {}),
+        ...(input.endDate ? { endDate: new Date(input.endDate) } : {}),
+        ...(input.usageLimit !== undefined ? { usageLimit: input.usageLimit } : {}),
+        ...(input.perCustomerLimit !== undefined ? { perCustomerLimit: input.perCustomerLimit } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      },
+    });
+
+    await AuditService.logSecurityEvent({
+      storeId,
+      userId,
+      action: "COUPON_UPDATE",
+      entity: "Coupon",
+      entityId: couponId,
+      newValues: { code: coupon.code, ...input },
+    });
+
+    return updated;
+  }
+
+  /**
+   * Deletes a coupon.
+   */
+  static async deleteCoupon(storeId: string, userId: string, couponId: string) {
+    const coupon = await prisma.coupon.findFirst({
+      where: { id: couponId, storeId },
+      include: { usages: true },
+    });
+
+    if (!coupon) {
+      throw new Error("Coupon not found");
+    }
+
+    if (coupon.usages.length > 0) {
+      // Soft-disable if already used in past orders to preserve history
+      return this.toggleCouponStatus(storeId, userId, couponId, false);
+    }
+
+    const deleted = await prisma.coupon.delete({
+      where: { id: couponId },
+    });
+
+    await AuditService.logSecurityEvent({
+      storeId,
+      userId,
+      action: "COUPON_DELETE",
+      entity: "Coupon",
+      entityId: couponId,
+      oldValues: { code: coupon.code },
+    });
+
+    return deleted;
+  }
 }

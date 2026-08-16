@@ -385,19 +385,54 @@ export class CategoryService {
 
   static async deleteCategory(id: string) {
     try {
-      const productCount = await prisma.product.count({
-        where: { categoryId: id, deletedAt: null },
+      const category = await prisma.category.findUnique({
+        where: { id },
+        include: {
+          _count: {
+            select: { products: true, children: true },
+          },
+        },
       });
-      if (productCount > 0) {
-        throw new Error(`Cannot delete category: ${productCount} active products are currently assigned to it`);
+
+      if (!category) {
+        // Fallback for mock in-memory store
+        const existingMock = mockCategoriesStore.find((c) => c.id === id);
+        if (existingMock) {
+          mockCategoriesStore = mockCategoriesStore.filter((c) => c.id !== id);
+          return { id, success: true };
+        }
+        throw new Error("Category not found");
       }
 
-      return await prisma.category.delete({ where: { id } });
+      // Safely unassign all active or draft products attached to this category
+      await prisma.product.updateMany({
+        where: { categoryId: id },
+        data: { categoryId: null },
+      });
+
+      // Detach any child subcategories so they become root categories without error
+      await prisma.category.updateMany({
+        where: { parentId: id },
+        data: { parentId: null },
+      });
+
+      // Delete the category record
+      const deleted = await prisma.category.delete({
+        where: { id },
+      });
+
+      return {
+        id: deleted.id,
+        name: deleted.name,
+        success: true,
+      };
     } catch (err: any) {
-      if (err.message && err.message.includes("Cannot delete")) throw err;
+      if (err.message && (err.message.includes("not found") || err.message.includes("Foreign key"))) {
+        throw err;
+      }
 
       mockCategoriesStore = mockCategoriesStore.filter((c) => c.id !== id);
-      return { id };
+      return { id, success: true };
     }
   }
 }

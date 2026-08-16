@@ -54,6 +54,14 @@ export interface OrderRefundRecord {
   createdAt: string;
 }
 
+export interface RefundInput {
+  orderId: string;
+  amount: number;
+  method: PaymentMethod;
+  reason: string;
+  restockInventory?: boolean;
+}
+
 export interface OrderListItem {
   id: string;
   orderNumber: string;
@@ -62,7 +70,7 @@ export interface OrderListItem {
   storeName: string;
   source: OrderSource;
   channel: OrderChannel;
-  cashierName: string;
+  cashierName?: string | null;
   customerName: string;
   customerPhone?: string | null;
   itemCount: number;
@@ -98,12 +106,16 @@ export interface OrderDetail {
   storeGst?: string | null;
   source: OrderSource;
   channel: OrderChannel;
-  cashierId: string;
-  cashierName: string;
+  cashierId?: string | null;
+  cashierName?: string | null;
   customerId?: string | null;
   customerName: string;
   customerPhone?: string | null;
   customerEmail?: string | null;
+  deliveryAddressId?: string | null;
+  deliveryFee?: number;
+  cashbackDiscount?: number;
+  cashbackEarned?: number;
   subtotal: number;
   discount: number;
   tax: number;
@@ -124,10 +136,10 @@ export interface OrderDetail {
   refunds: OrderRefundRecord[];
 }
 
-export interface RefundInput {
-  orderId: string;
-  amount: number;
-  method: PaymentMethod;
-  reason: string;
-  restockInventory: boolean;
+export interface OrderTimelineItem {
+  id: string;
+  status: string;
+  notes?: string | null;
+  createdAt: string;
+  createdByName?: string | null;
 }

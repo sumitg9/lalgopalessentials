@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { resolveStoreId } from "@/lib/store-resolver";
 import { Prisma } from "@prisma/client";
+import { InventoryCostingService } from "@/modules/inventory/services/inventory-costing.service";
 
 export interface SalesReportSummary {
   totalRevenue: number;
@@ -10,6 +11,9 @@ export interface SalesReportSummary {
   totalTax: number;
   totalItemsSold: number;
   grossSales: number;
+  totalCOGS: number;
+  grossProfit: number;
+  grossMarginPercent: number;
 }
 
 export interface PaymentBreakdown {
@@ -24,6 +28,21 @@ export interface CategorySalesData {
   categoryName: string;
   itemsSold: number;
   revenue: number;
+  cogs: number;
+  grossProfit: number;
+  grossMarginPercent: number;
+}
+
+export interface ProductProfitReportItem {
+  productId: string;
+  productName: string;
+  sku: string;
+  categoryName: string;
+  unitsSold: number;
+  revenue: number;
+  cogs: number;
+  grossProfit: number;
+  grossMarginPercent: number;
 }
 
 export interface TaxReportSummary {
@@ -40,12 +59,13 @@ export interface InventoryValuationSummary {
   totalCostValue: number;
   totalRetailValue: number;
   potentialProfit: number;
+  activeBatchesCount: number;
   lowStockCount: number;
 }
 
 export class ReportService {
   /**
-   * Generates comprehensive store sales summary.
+   * Generates comprehensive store sales & profit summary using stored FIFO COGS.
    */
   static async getSalesReport(
     storeId: string,
@@ -80,19 +100,29 @@ export class ReportService {
     let totalTax = 0;
     let totalItemsSold = 0;
     let grossSales = 0;
+    let totalCOGS = 0;
 
     for (const order of orders) {
-      totalRevenue += Number(order.total || 0);
-      totalDiscount += Number(order.discount || 0) + Number(order.couponDiscount || 0);
-      totalTax += Number(order.tax || 0);
-      grossSales += Number(order.subtotal || 0);
+      const orderTot = Number(order.total || 0);
+      const disc = Number(order.discount || 0) + Number(order.couponDiscount || 0) + Number(order.rewardDiscount || 0) + Number(order.cashbackDiscount || 0);
+      const tax = Number(order.tax || 0);
+      const subtotal = Number(order.subtotal || 0);
+
+      totalRevenue += orderTot;
+      totalDiscount += disc;
+      totalTax += tax;
+      grossSales += subtotal;
 
       for (const item of order.items) {
         totalItemsSold += Number(item.quantity || 0);
+        // Authoritative FIFO COGS stored on the OrderItem at the time of sale
+        totalCOGS += Number(item.cogs || 0);
       }
     }
 
     const averageOrderValue = totalOrders > 0 ? Math.round((totalRevenue / totalOrders) * 100) / 100 : 0;
+    const grossProfit = Math.round((totalRevenue - totalCOGS) * 100) / 100;
+    const grossMarginPercent = totalRevenue > 0 ? Math.round((grossProfit / totalRevenue) * 1000) / 10 : 0;
 
     return {
       totalRevenue: Math.round(totalRevenue * 100) / 100,
@@ -102,7 +132,85 @@ export class ReportService {
       totalTax: Math.round(totalTax * 100) / 100,
       totalItemsSold: Math.round(totalItemsSold * 100) / 100,
       grossSales: Math.round(grossSales * 100) / 100,
+      totalCOGS: Math.round(totalCOGS * 100) / 100,
+      grossProfit,
+      grossMarginPercent,
     };
+  }
+
+  /**
+   * Product-level Profit & Margin Report using stored FIFO COGS.
+   */
+  static async getProductProfitReport(
+    storeId: string,
+    startDate?: Date,
+    endDate?: Date
+  ): Promise<ProductProfitReportItem[]> {
+    const actualStoreId = await resolveStoreId(storeId);
+
+    const orderItems = await prisma.orderItem.findMany({
+      where: {
+        order: {
+          storeId: actualStoreId,
+          status: "COMPLETED",
+          ...(startDate || endDate
+            ? {
+                createdAt: {
+                  ...(startDate ? { gte: startDate } : {}),
+                  ...(endDate ? { lte: endDate } : {}),
+                },
+              }
+            : {}),
+        },
+      },
+      include: {
+        product: {
+          include: { category: true },
+        },
+      },
+    });
+
+    const productMap: Record<
+      string,
+      { productId: string; name: string; sku: string; category: string; units: number; revenue: number; cogs: number }
+    > = {};
+
+    for (const item of orderItems) {
+      const pid = item.productId;
+      if (!productMap[pid]) {
+        productMap[pid] = {
+          productId: pid,
+          name: item.productNameSnapshot || item.product?.name || "Product",
+          sku: item.skuSnapshot || item.product?.sku || "",
+          category: item.product?.category?.name || "General",
+          units: 0,
+          revenue: 0,
+          cogs: 0,
+        };
+      }
+
+      productMap[pid].units += Number(item.quantity || 0);
+      productMap[pid].revenue += Number(item.total || 0);
+      productMap[pid].cogs += Number(item.cogs || 0);
+    }
+
+    return Object.values(productMap)
+      .map((p) => {
+        const grossProfit = Math.round((p.revenue - p.cogs) * 100) / 100;
+        const grossMarginPercent = p.revenue > 0 ? Math.round((grossProfit / p.revenue) * 1000) / 10 : 0;
+        return {
+          productId: p.productId,
+          productName: p.name,
+          sku: p.sku,
+          categoryName: p.category,
+          unitsSold: Math.round(p.units * 1000) / 1000,
+          revenue: Math.round(p.revenue * 100) / 100,
+          cogs: Math.round(p.cogs * 100) / 100,
+          grossProfit,
+          grossMarginPercent,
+        };
+      })
+      .sort((a, b) => b.grossProfit - a.grossProfit);
   }
 
   /**
@@ -114,7 +222,7 @@ export class ReportService {
     const payments = await prisma.payment.findMany({
       where: {
         storeId: actualStoreId,
-        status: "COMPLETED",
+        status: "PAID",
       },
     });
 
@@ -141,7 +249,7 @@ export class ReportService {
   }
 
   /**
-   * Category-wise sales analytics.
+   * Category-wise sales analytics with FIFO Profitability.
    */
   static async getCategoryReport(storeId: string): Promise<CategorySalesData[]> {
     const actualStoreId = await resolveStoreId(storeId);
@@ -162,27 +270,35 @@ export class ReportService {
       },
     });
 
-    const categoryMap: Record<string, { name: string; itemsSold: number; revenue: number }> = {};
+    const categoryMap: Record<string, { name: string; itemsSold: number; revenue: number; cogs: number }> = {};
 
     for (const item of orderItems) {
       const catId = item.product?.categoryId || "cat_uncategorized";
       const catName = item.product?.category?.name || "General / Loose Items";
 
       if (!categoryMap[catId]) {
-        categoryMap[catId] = { name: catName, itemsSold: 0, revenue: 0 };
+        categoryMap[catId] = { name: catName, itemsSold: 0, revenue: 0, cogs: 0 };
       }
 
       categoryMap[catId].itemsSold += Number(item.quantity || 0);
       categoryMap[catId].revenue += Number(item.total || 0);
+      categoryMap[catId].cogs += Number(item.cogs || 0);
     }
 
     return Object.entries(categoryMap)
-      .map(([categoryId, data]) => ({
-        categoryId,
-        categoryName: data.name,
-        itemsSold: Math.round(data.itemsSold * 100) / 100,
-        revenue: Math.round(data.revenue * 100) / 100,
-      }))
+      .map(([categoryId, data]) => {
+        const grossProfit = Math.round((data.revenue - data.cogs) * 100) / 100;
+        const grossMarginPercent = data.revenue > 0 ? Math.round((grossProfit / data.revenue) * 1000) / 10 : 0;
+        return {
+          categoryId,
+          categoryName: data.name,
+          itemsSold: Math.round(data.itemsSold * 100) / 100,
+          revenue: Math.round(data.revenue * 100) / 100,
+          cogs: Math.round(data.cogs * 100) / 100,
+          grossProfit,
+          grossMarginPercent,
+        };
+      })
       .sort((a, b) => b.revenue - a.revenue);
   }
 
@@ -227,35 +343,22 @@ export class ReportService {
   }
 
   /**
-   * Stock Valuation & Inventory Ledger.
+   * Stock Valuation & Inventory Ledger based strictly on active FIFO batches:
+   * Total Valuation = sum(batch.quantityRemaining * batch.unitCost).
    */
   static async getInventoryValuationReport(storeId: string): Promise<InventoryValuationSummary> {
     const actualStoreId = await resolveStoreId(storeId);
+    const valuation = await InventoryCostingService.calculateInventoryValuation(actualStoreId);
 
     const inventories = await prisma.inventory.findMany({
-      where: {
-        storeId: actualStoreId,
-      },
-      include: {
-        product: true,
-      },
+      where: { storeId: actualStoreId },
+      include: { product: true },
     });
 
-    let totalQuantity = 0;
-    let totalCostValue = 0;
-    let totalRetailValue = 0;
     let lowStockCount = 0;
-
     for (const inv of inventories) {
       const qty = Number(inv.quantity || 0);
-      const cost = Number(inv.averageCost || inv.product?.purchasePrice || 0);
-      const retail = Number(inv.product?.sellingPrice || 0);
       const minStock = Number(inv.product?.minimumStock || 5);
-
-      totalQuantity += qty;
-      totalCostValue += qty * cost;
-      totalRetailValue += qty * retail;
-
       if (qty <= minStock) {
         lowStockCount++;
       }
@@ -263,10 +366,11 @@ export class ReportService {
 
     return {
       totalSkus: inventories.length,
-      totalQuantity: Math.round(totalQuantity * 100) / 100,
-      totalCostValue: Math.round(totalCostValue * 100) / 100,
-      totalRetailValue: Math.round(totalRetailValue * 100) / 100,
-      potentialProfit: Math.round((totalRetailValue - totalCostValue) * 100) / 100,
+      totalQuantity: valuation.totalRemainingUnits,
+      totalCostValue: valuation.totalCostValuation,
+      totalRetailValue: valuation.totalRetailValuation,
+      potentialProfit: valuation.potentialProfit,
+      activeBatchesCount: valuation.activeBatchesCount,
       lowStockCount,
     };
   }

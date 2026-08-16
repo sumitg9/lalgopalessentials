@@ -112,3 +112,44 @@ export interface ComboFormValues {
     quantity: number;
   }[];
 }
+
+export interface DiscountListItem {
+  id: string;
+  name: string;
+  type: "PERCENTAGE" | "FIXED_AMOUNT";
+  value: number;
+  startDate: string;
+  endDate: string;
+  priority: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface DiscountFormValues {
+  name: string;
+  type: "PERCENTAGE" | "FIXED_AMOUNT";
+  value: number;
+  startDate: string;
+  endDate: string;
+  priority?: number;
+  isActive: boolean;
+}
+
+export interface CashbackProgramConfig {
+  isEnabled: boolean;
+  percentage: number;
+  minOrderAmount: number;
+  maxCashbackPerOrder: number;
+}
+
+export interface LoyaltyProgramConfig {
+  isEnabled: boolean;
+  pointsPerHundred: number;
+  redemptionRate: number;
+  minPointsToRedeem: number;
+}
+
+export interface OfferProgramsSettings {
+  cashback: CashbackProgramConfig;
+  loyalty: LoyaltyProgramConfig;
+}

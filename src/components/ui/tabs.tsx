@@ -11,15 +11,30 @@ interface TabsContextValue {
 const TabsContext = React.createContext<TabsContextValue | undefined>(undefined);
 
 export function Tabs({
-  defaultValue,
+  defaultValue = "",
+  value,
+  onValueChange,
   children,
   className,
 }: {
-  defaultValue: string;
+  defaultValue?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
   children: React.ReactNode;
   className?: string;
 }) {
-  const [activeTab, setActiveTab] = React.useState(defaultValue);
+  const [internalTab, setInternalTab] = React.useState(defaultValue);
+  const activeTab = value !== undefined ? value : internalTab;
+
+  const setActiveTab = React.useCallback(
+    (newVal: string) => {
+      if (value === undefined) {
+        setInternalTab(newVal);
+      }
+      onValueChange?.(newVal);
+    },
+    [value, onValueChange]
+  );
 
   return (
     <TabsContext.Provider value={{ activeTab, setActiveTab }}>

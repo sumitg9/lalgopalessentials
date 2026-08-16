@@ -34,7 +34,7 @@ export default function POSTransactionDetailPage() {
           gstNumber: ord.store.gstNumber || undefined,
           orderNumber: ord.orderNumber,
           createdAt: ord.createdAt instanceof Date ? ord.createdAt.toISOString() : String(ord.createdAt),
-          cashierName: ord.cashier.name,
+          cashierName: ord.cashier?.name || "Online Cashier",
           customerName: ord.customer?.name || "Walk-in Customer",
           items: ord.items.map((i: any) => ({
             name: i.productNameSnapshot,

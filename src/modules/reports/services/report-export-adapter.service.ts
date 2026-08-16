@@ -302,7 +302,7 @@ export class ReportExportAdapterService {
         orderNumber: o.orderNumber,
         dateTime: new Date(o.createdAt).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }),
         customer: o.customer?.name || "Walk-in Customer",
-        cashier: o.cashier.name,
+        cashier: o.cashier?.name || "Online",
         itemCount: o.items.length,
         paymentMethods,
         subtotal: formatCurrency(gross),

@@ -25,3 +25,11 @@ export async function getTaxReportAction(storeId: string) {
 export async function getInventoryValuationReportAction(storeId: string) {
   return await ReportService.getInventoryValuationReport(storeId);
 }
+
+export async function getProductProfitReportAction(storeId: string, startDate?: string, endDate?: string) {
+  return await ReportService.getProductProfitReport(
+    storeId,
+    startDate ? new Date(startDate) : undefined,
+    endDate ? new Date(endDate) : undefined
+  );
+}

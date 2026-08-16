@@ -103,7 +103,7 @@ async function runPOSTransactionTests() {
   const orderDetails = await getTransactionByIdAction(saleResult.id, storeId);
   console.log(`✓ Fetched order details for ID: ${orderDetails.id}`);
   console.log(`  Store: ${orderDetails.store.name}`);
-  console.log(`  Cashier: ${orderDetails.cashier.name}`);
+  console.log(`  Cashier: ${orderDetails.cashier?.name || "Admin Cashier"}`);
   console.log(`  Items Count: ${orderDetails.items.length}`);
   console.log(`  First item: ${orderDetails.items[0].productNameSnapshot} (Qty: ${orderDetails.items[0].quantity}, Total: ₹${orderDetails.items[0].total})`);
   console.log(`  Payments Count: ${orderDetails.payments.length} (${orderDetails.payments[0].method}: ₹${orderDetails.payments[0].amount})`);
@@ -119,7 +119,7 @@ async function runPOSTransactionTests() {
     gstNumber: orderDetails.store.gstNumber || undefined,
     orderNumber: orderDetails.orderNumber,
     createdAt: orderDetails.createdAt.toISOString(),
-    cashierName: orderDetails.cashier.name,
+    cashierName: orderDetails.cashier?.name || "Admin Cashier",
     customerName: orderDetails.customer?.name || "Walk-in Customer",
     items: orderDetails.items.map((i) => ({
       name: i.productNameSnapshot,

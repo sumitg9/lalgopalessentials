@@ -24,7 +24,8 @@ export type RoleName =
   | "STORE_MANAGER"
   | "CASHIER"
   | "INVENTORY_MANAGER"
-  | "ACCOUNTANT";
+  | "ACCOUNTANT"
+  | "CUSTOMER";
 
 export type PermissionString =
   // Dashboard
@@ -121,7 +122,15 @@ export type PermissionString =
   | "settings.view"
   | "settings.update"
   // Audit
-  | "audit.view";
+  | "audit.view"
+  // Customer Portal
+  | "portal.access"
+  | "portal.orders"
+  | "portal.cart"
+  | "portal.checkout"
+  | "portal.profile"
+  | "portal.rewards"
+  | "portal.cashback";
 
 export interface UserSession {
   id: string;

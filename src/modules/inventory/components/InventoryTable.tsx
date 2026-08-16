@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Eye, SlidersHorizontal, History, ChevronDown, ArrowUpDown, AlertCircle } from "lucide-react";
+import { Eye, SlidersHorizontal, History, ChevronDown, ArrowUpDown, AlertCircle, Layers } from "lucide-react";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { StockStatusBadge } from "./StockStatusBadge";
@@ -23,6 +23,7 @@ interface InventoryTableProps {
   onPageSizeChange: (newSize: number) => void;
   onSortChange: (field: string) => void;
   onOpenAdjust: (item: InventoryListItem) => void;
+  onViewBatches?: (item: InventoryListItem) => void;
 }
 
 const DEFAULT_COLUMNS: ColumnVisibilityInventory = {
@@ -52,6 +53,7 @@ export function InventoryTable({
   onPageSizeChange,
   onSortChange,
   onOpenAdjust,
+  onViewBatches,
 }: InventoryTableProps) {
   const [columns, setColumns] = React.useState<ColumnVisibilityInventory>(DEFAULT_COLUMNS);
   const [showColMenu, setShowColMenu] = React.useState(false);
@@ -219,8 +221,20 @@ export function InventoryTable({
                         </Button>
                       </PermissionGate>
 
+                      {onViewBatches && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onViewBatches(item)}
+                          className="h-7 px-1.5 text-blue-600 hover:text-blue-800"
+                          title="View FIFO Batches & Costs"
+                        >
+                          <Layers className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+
                       <Link href={`/inventory/${item.id}`}>
-                        <Button variant="ghost" size="sm" className="h-7 px-1.5 text-muted-foreground">
+                        <Button variant="ghost" size="sm" className="h-7 px-1.5 text-muted-foreground" title="View Details">
                           <Eye className="h-3.5 w-3.5" />
                         </Button>
                       </Link>
