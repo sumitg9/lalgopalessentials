@@ -187,7 +187,7 @@ export function BarcodeScannerInput({
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     <span>Barcode Not Found</span>
                   </div>
-                  <p className="text-[11px] font-normal">No product SKU in this store is assigned to barcode "{scanResult.code}".</p>
+                  <p className="text-[11px] font-normal">No product SKU in this store is assigned to barcode &quot;{scanResult.code}&quot;.</p>
                 </div>
               )}
 

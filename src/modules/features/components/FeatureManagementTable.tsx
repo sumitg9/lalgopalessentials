@@ -193,7 +193,7 @@ export function FeatureManagementTable({
             {filteredFeatures.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-12 text-sm text-muted-foreground">
-                  No features found matching "{search}" in category "{selectedCategory}".
+                  No features found matching &quot;{search}&quot; in category &quot;{selectedCategory}&quot;.
                 </TableCell>
               </TableRow>
             ) : (
