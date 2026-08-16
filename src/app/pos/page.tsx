@@ -264,6 +264,7 @@ export default function POSTerminalPage() {
                 allowNegativeStock: true,
                 imageUrl: p.imageUrl,
               });
+              setSearchQuery("");
             }}
           />
 

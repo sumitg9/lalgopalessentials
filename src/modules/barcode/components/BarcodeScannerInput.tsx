@@ -101,6 +101,12 @@ export function BarcodeScannerInput({
             type="search"
             value={inputCode}
             onChange={handleInputChange}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleResolve(inputCode, "manual");
+              }
+            }}
             placeholder="Scan barcode with scanner or type item name / SKU..."
             className="pl-9 pr-8 h-10 text-xs font-mono"
           />
