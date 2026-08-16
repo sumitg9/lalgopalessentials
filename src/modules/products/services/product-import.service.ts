@@ -96,15 +96,14 @@ export class ProductImportService {
       "Purchase Price",
       "Selling Price",
       "MRP",
-      "Tax Rate",
       "Minimum Stock",
       "Maximum Stock",
       "Track Inventory",
     ];
 
     const sampleRows = [
-      'Basmati Rice 5kg,SKU-GRC-001,8901001000011,Grocery,Fortune,Pack,450.00,540.00,580.00,5.0,5,100,true',
-      'Pure Cow Ghee 500ml,SKU-DRY-002,8901001000022,Dairy,Amul,Jar,320.00,380.00,400.00,5.0,2,50,true',
+      'Basmati Rice 5kg,SKU-GRC-001,8901001000011,Grocery,Fortune,Pack,450.00,540.00,580.00,5,100,true',
+      'Pure Cow Ghee 500ml,SKU-DRY-002,8901001000022,Dairy,Amul,Jar,320.00,380.00,400.00,2,50,true',
     ];
 
     return [headers.join(","), ...sampleRows].join("\n");

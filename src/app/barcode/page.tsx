@@ -175,7 +175,7 @@ export default function BarcodePage() {
         open={cameraScanOpen}
         onOpenChange={setCameraScanOpen}
         onScan={(code) => {
-          // Camera scan trigger callback
+          setFilters((prev) => ({ ...prev, search: code, page: 1 }));
         }}
       />
 

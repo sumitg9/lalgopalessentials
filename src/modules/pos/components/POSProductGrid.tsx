@@ -109,10 +109,24 @@ export function POSProductGrid({
 
                 <div className="pt-3 flex items-end justify-between">
                   <div>
-                    <span className="text-xs font-extrabold text-emerald-600 block">
-                      {formatCurrency(product.sellingPrice)}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">per {product.unitName}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-extrabold text-emerald-600">
+                        {formatCurrency(product.sellingPrice)}
+                      </span>
+                      {product.mrp > product.sellingPrice && (
+                        <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-1 rounded">
+                          {Math.round(((product.mrp - product.sellingPrice) / product.mrp) * 100)}% OFF
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {product.mrp > product.sellingPrice && (
+                        <span className="text-[10px] text-muted-foreground line-through">
+                          {formatCurrency(product.mrp)}
+                        </span>
+                      )}
+                      <span className="text-[10px] text-muted-foreground">per {product.unitName}</span>
+                    </div>
                   </div>
 
                   <Badge

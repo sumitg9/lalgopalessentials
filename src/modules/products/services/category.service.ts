@@ -286,11 +286,12 @@ export class CategoryService {
   }
 
   static async createCategory(storeId: string, input: CategoryFormValues) {
+    const actualStoreId = await resolveStoreId(storeId);
     const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
     try {
       const existing = await prisma.category.findUnique({
-        where: { storeId_slug: { storeId, slug } },
+        where: { storeId_slug: { storeId: actualStoreId, slug } },
       });
       if (existing) {
         throw new Error(`Category "${input.name}" already exists in this store`);
@@ -298,7 +299,7 @@ export class CategoryService {
 
       return await prisma.category.create({
         data: {
-          storeId,
+          storeId: actualStoreId,
           name: input.name,
           slug,
           description: input.description,

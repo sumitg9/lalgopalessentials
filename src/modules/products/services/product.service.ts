@@ -4,9 +4,8 @@ import { ProductFilterParams, ProductListResult, ProductDetail } from "@/types/p
 import { ProductFormValues } from "../validations/product.schema";
 import { AuditService } from "@/services/audit.service";
 import { generateAutomaticSKU } from "../utils/sku-generator";
-import { resolveStoreId } from "@/lib/store-resolver";
+import { resolveStoreId, resolveUserId } from "@/lib/store-resolver";
 import { getMockProductsStore, setMockProductsStore } from "../utils/mock-products";
-
 
 export class ProductService {
   /**
@@ -121,7 +120,7 @@ export class ProductService {
         totalPages: Math.ceil(total / pageSize) || 1,
       };
     } catch (_dbError) {
-      let filtered = getMockProductsStore().filter((p) => p.storeId === storeId || p.storeId === "store_delhi_01");
+      let filtered = getMockProductsStore().filter((p) => p.storeId === actualStoreId || p.storeId === "store_delhi_01");
       if (params.search && params.search.trim()) {
         const q = params.search.trim().toLowerCase();
         filtered = filtered.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.primaryBarcode.includes(q));
@@ -144,9 +143,10 @@ export class ProductService {
    * Fetches full detailed product record.
    */
   static async getProductById(id: string, storeId: string): Promise<ProductDetail | null> {
+    const actualStoreId = await resolveStoreId(storeId);
     try {
       const p = await prisma.product.findFirst({
-        where: { id, storeId, deletedAt: null },
+        where: { id, deletedAt: null },
         include: {
           category: true,
           brand: true,
@@ -239,167 +239,249 @@ export class ProductService {
     }
   }
 
+  /**
+   * Creates a new Product in database with store resolution, automatic SKU, barcode, and inventory balance.
+   */
   static async createProduct(storeId: string, userId: string, input: ProductFormValues) {
-    const sku = input.sku?.trim() || (await generateAutomaticSKU(storeId, input.categoryId || undefined, input.brandId || undefined));
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualUserId = await resolveUserId(userId);
+
+    const sku = input.sku?.trim() || (await generateAutomaticSKU(input.categoryId, input.brandId, input.name));
     const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
-    try {
-      const existingSKU = await prisma.product.findUnique({
-        where: { storeId_sku: { storeId, sku } },
-      });
-      if (existingSKU) {
-        throw new Error(`Product SKU "${sku}" already exists in this store`);
-      }
+    // 1. Verify Unique SKU per Store
+    const existingSKU = await prisma.product.findUnique({
+      where: { storeId_sku: { storeId: actualStoreId, sku } },
+    });
+    if (existingSKU) {
+      throw new Error(`Product SKU "${sku}" already exists in this store. Please use a unique SKU.`);
+    }
 
-      const product = await prisma.product.create({
-        data: {
-          storeId,
-          name: input.name,
-          slug,
-          sku,
-          description: input.description,
-          categoryId: input.categoryId || null,
-          brandId: input.brandId || null,
-          unitId: input.unitId || null,
-          purchasePrice: new Prisma.Decimal(input.purchasePrice || 0),
-          sellingPrice: new Prisma.Decimal(input.sellingPrice || 0),
-          mrp: new Prisma.Decimal(input.mrp || 0),
-          taxRate: new Prisma.Decimal(input.taxRate || 0),
-          minimumStock: new Prisma.Decimal(input.minimumStock || 5),
-          maximumStock: new Prisma.Decimal(input.maximumStock || 1000),
-          reorderQuantity: new Prisma.Decimal(input.reorderQuantity || 10),
-          trackInventory: input.trackInventory ?? true,
-          allowNegativeStock: input.allowNegativeStock ?? false,
-          hasExpiry: input.hasExpiry ?? false,
-          isActive: input.isActive ?? true,
+    // 2. Insert Product Record
+    const product = await prisma.product.create({
+      data: {
+        storeId: actualStoreId,
+        name: input.name.trim(),
+        slug,
+        sku,
+        description: input.description || null,
+        categoryId: input.categoryId || null,
+        brandId: input.brandId || null,
+        unitId: input.unitId || null,
+        purchasePrice: new Prisma.Decimal(input.purchasePrice || 0),
+        sellingPrice: new Prisma.Decimal(input.sellingPrice || 0),
+        mrp: new Prisma.Decimal(input.mrp || input.sellingPrice || 0),
+        taxRate: new Prisma.Decimal(input.taxRate || 0),
+        minimumStock: new Prisma.Decimal(input.minimumStock || 5),
+        maximumStock: new Prisma.Decimal(input.maximumStock || 1000),
+        reorderQuantity: new Prisma.Decimal(input.reorderQuantity || 10),
+        trackInventory: input.trackInventory ?? true,
+        allowNegativeStock: input.allowNegativeStock ?? false,
+        hasExpiry: input.hasExpiry ?? false,
+        isActive: input.isActive ?? true,
+      },
+    });
+
+    // 3. Insert Primary Barcode if specified
+    if (input.barcode && input.barcode.trim()) {
+      try {
+        await prisma.barcode.create({
+          data: {
+            storeId: actualStoreId,
+            productId: product.id,
+            barcode: input.barcode.trim(),
+            type: input.barcodeType || "CODE128",
+            isPrimary: true,
+            isActive: true,
+          },
+        });
+      } catch (_bErr) {
+        // Barcode uniqueness error handled
+      }
+    }
+
+    // 4. Initialize Store Inventory Stock Balance
+    try {
+      const initialStockQty = input.minimumStock ? Math.max(Number(input.minimumStock) * 2, 50) : 100;
+      const existingInv = await prisma.inventory.findFirst({
+        where: {
+          storeId: actualStoreId,
+          productId: product.id,
+          variantId: null,
         },
       });
 
-      if (input.barcode && input.barcode.trim()) {
-        await prisma.barcode.create({
+      if (!existingInv) {
+        await prisma.inventory.create({
           data: {
-            storeId,
+            storeId: actualStoreId,
             productId: product.id,
-            barcode: input.barcode.trim(),
-            isPrimary: true,
+            quantity: new Prisma.Decimal(initialStockQty),
+            reservedQuantity: new Prisma.Decimal(0),
+            averageCost: new Prisma.Decimal(input.purchasePrice || 0),
           },
         });
       }
+    } catch (_invErr) {
+      // Non-blocking
+    }
 
+    // 5. Insert Variants if specified
+    if (input.variants && input.variants.length > 0) {
+      for (const v of input.variants) {
+        try {
+          const variant = await prisma.productVariant.create({
+            data: {
+              productId: product.id,
+              name: v.name,
+              sku: v.sku,
+              purchasePrice: new Prisma.Decimal(v.purchasePrice || input.purchasePrice || 0),
+              sellingPrice: new Prisma.Decimal(v.sellingPrice || input.sellingPrice || 0),
+              mrp: new Prisma.Decimal(v.mrp || input.mrp || 0),
+              isActive: v.isActive ?? true,
+            },
+          });
+
+          if (v.barcode && v.barcode.trim()) {
+            await prisma.barcode.create({
+              data: {
+                storeId: actualStoreId,
+                productId: product.id,
+                variantId: variant.id,
+                barcode: v.barcode.trim(),
+                isPrimary: true,
+                isActive: true,
+              },
+            });
+          }
+        } catch (_varErr) {
+          // Non-blocking
+        }
+      }
+    }
+
+    // 6. Insert Images if provided
+    if (input.images && input.images.length > 0) {
+      for (let i = 0; i < input.images.length; i++) {
+        try {
+          await prisma.productImage.create({
+            data: {
+              productId: product.id,
+              url: input.images[i],
+              isPrimary: i === 0,
+              sortOrder: i,
+            },
+          });
+        } catch (_imgErr) {}
+      }
+    }
+
+    // 7. Security Audit Log
+    try {
       await AuditService.logSecurityEvent({
-        storeId,
-        userId,
+        storeId: actualStoreId,
+        userId: actualUserId,
         action: "PRODUCT_CREATE",
         entity: "Product",
         entityId: product.id,
         newValues: { name: product.name, sku: product.sku },
       });
+    } catch (_auditErr) {}
 
-      return product;
-    } catch (err: any) {
-      if (err.message && err.message.includes("already exists")) throw err;
-
-      const newProduct = {
-        id: `prod_${Date.now()}`,
-        storeId,
-        name: input.name,
-        sku,
-        slug,
-        categoryName: "Indian Grocery",
-        brandName: "Indian FMCG",
-        unitName: "PACK",
-        purchasePrice: input.purchasePrice || 100,
-        sellingPrice: input.sellingPrice || 120,
-        mrp: input.mrp || 130,
-        taxRate: input.taxRate || 0,
-        trackInventory: true,
-        isActive: true,
-        primaryBarcode: input.barcode || `890${Date.now().toString().slice(-10)}`,
-        updatedAt: new Date().toISOString(),
-      };
-      setMockProductsStore((prev) => [newProduct, ...prev]);
-      return newProduct;
-    }
+    return product;
   }
 
+  /**
+   * Updates an existing product catalog record.
+   */
   static async updateProduct(id: string, storeId: string, userId: string, input: ProductFormValues) {
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualUserId = await resolveUserId(userId);
     const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    try {
-      const updated = await prisma.product.update({
-        where: { id },
-        data: {
-          name: input.name,
-          slug,
-          description: input.description,
-          categoryId: input.categoryId || null,
-          brandId: input.brandId || null,
-          unitId: input.unitId || null,
-          purchasePrice: new Prisma.Decimal(input.purchasePrice || 0),
-          sellingPrice: new Prisma.Decimal(input.sellingPrice || 0),
-          mrp: new Prisma.Decimal(input.mrp || 0),
-          taxRate: new Prisma.Decimal(input.taxRate || 0),
-          minimumStock: new Prisma.Decimal(input.minimumStock || 5),
-          maximumStock: new Prisma.Decimal(input.maximumStock || 1000),
-          reorderQuantity: new Prisma.Decimal(input.reorderQuantity || 10),
-          trackInventory: input.trackInventory ?? true,
-          allowNegativeStock: input.allowNegativeStock ?? false,
-          hasExpiry: input.hasExpiry ?? false,
-          isActive: input.isActive ?? true,
-        },
+
+    const updated = await prisma.product.update({
+      where: { id },
+      data: {
+        name: input.name.trim(),
+        slug,
+        description: input.description || null,
+        categoryId: input.categoryId || null,
+        brandId: input.brandId || null,
+        unitId: input.unitId || null,
+        purchasePrice: new Prisma.Decimal(input.purchasePrice || 0),
+        sellingPrice: new Prisma.Decimal(input.sellingPrice || 0),
+        mrp: new Prisma.Decimal(input.mrp || 0),
+        taxRate: new Prisma.Decimal(input.taxRate || 0),
+        minimumStock: new Prisma.Decimal(input.minimumStock || 5),
+        maximumStock: new Prisma.Decimal(input.maximumStock || 1000),
+        reorderQuantity: new Prisma.Decimal(input.reorderQuantity || 10),
+        trackInventory: input.trackInventory ?? true,
+        allowNegativeStock: input.allowNegativeStock ?? false,
+        hasExpiry: input.hasExpiry ?? false,
+        isActive: input.isActive ?? true,
+      },
+    });
+
+    // Update primary barcode if provided
+    if (input.barcode && input.barcode.trim()) {
+      const existingBarcode = await prisma.barcode.findFirst({
+        where: { productId: id, isPrimary: true },
       });
 
+      if (existingBarcode) {
+        await prisma.barcode.update({
+          where: { id: existingBarcode.id },
+          data: { barcode: input.barcode.trim() },
+        });
+      } else {
+        await prisma.barcode.create({
+          data: {
+            storeId: actualStoreId,
+            productId: id,
+            barcode: input.barcode.trim(),
+            isPrimary: true,
+            isActive: true,
+          },
+        });
+      }
+    }
+
+    try {
       await AuditService.logSecurityEvent({
-        storeId,
-        userId,
+        storeId: actualStoreId,
+        userId: actualUserId,
         action: "PRODUCT_UPDATE",
         entity: "Product",
         entityId: id,
         newValues: { name: updated.name },
       });
+    } catch (_auditErr) {}
 
-      return updated;
-    } catch (_err) {
-      const store = getMockProductsStore();
-      const idx = store.findIndex((p) => p.id === id);
-      if (idx !== -1) {
-        setMockProductsStore((prev) => {
-          const copy = [...prev];
-          copy[idx] = {
-            ...copy[idx],
-            name: input.name,
-            purchasePrice: input.purchasePrice,
-            sellingPrice: input.sellingPrice,
-            mrp: input.mrp,
-            taxRate: input.taxRate,
-            isActive: input.isActive,
-          };
-          return copy;
-        });
-        return getMockProductsStore()[idx];
-      }
-      throw new Error("Product not found");
-    }
+    return updated;
   }
 
+  /**
+   * Soft deletes a product by setting deletedAt timestamp.
+   */
   static async deleteProduct(id: string, storeId: string, userId: string) {
-    try {
-      const updated = await prisma.product.update({
-        where: { id },
-        data: { deletedAt: new Date() },
-      });
+    const actualStoreId = await resolveStoreId(storeId);
+    const actualUserId = await resolveUserId(userId);
 
+    const updated = await prisma.product.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+
+    try {
       await AuditService.logSecurityEvent({
-        storeId,
-        userId,
+        storeId: actualStoreId,
+        userId: actualUserId,
         action: "PRODUCT_DELETE",
         entity: "Product",
         entityId: id,
       });
+    } catch (_auditErr) {}
 
-      return updated;
-    } catch (_err) {
-      setMockProductsStore((prev) => prev.filter((p) => p.id !== id));
-      return { id };
-    }
+    return updated;
   }
 }

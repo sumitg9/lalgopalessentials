@@ -102,28 +102,51 @@ export function ProductDetailView({
         <div className="col-span-1 lg:col-span-2 space-y-6">
           {/* Pricing Card */}
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-bold">Pricing & Financial Rules</CardTitle>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-base font-bold">Pricing & Profit Margins</CardTitle>
+              {product.mrp > product.sellingPrice && (
+                <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-full">
+                  {Math.round(((product.mrp - product.sellingPrice) / product.mrp) * 1000) / 10}% OFF MRP
+                </span>
+              )}
             </CardHeader>
-            <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-              <div className="p-3 rounded-lg border bg-muted/20">
-                <span className="text-muted-foreground">Selling Price</span>
-                <p className="text-xl font-extrabold text-emerald-600 mt-1">{formatCurrency(product.sellingPrice)}</p>
+            <CardContent className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-3 rounded-lg border bg-muted/20">
+                  <span className="text-muted-foreground">Selling Price</span>
+                  <p className="text-xl font-extrabold text-emerald-600 mt-1">{formatCurrency(product.sellingPrice)}</p>
+                </div>
+
+                <div className="p-3 rounded-lg border bg-muted/20">
+                  <span className="text-muted-foreground">Purchase Cost</span>
+                  <p className="text-lg font-bold text-foreground mt-1">{formatCurrency(product.purchasePrice)}</p>
+                </div>
+
+                <div className="p-3 rounded-lg border bg-muted/20">
+                  <span className="text-muted-foreground">MRP</span>
+                  <p className="text-lg font-bold text-muted-foreground mt-1 line-through">{formatCurrency(product.mrp)}</p>
+                </div>
               </div>
 
-              <div className="p-3 rounded-lg border bg-muted/20">
-                <span className="text-muted-foreground">Purchase Price</span>
-                <p className="text-lg font-bold text-foreground mt-1">{formatCurrency(product.purchasePrice)}</p>
-              </div>
+              {/* Profit & Margin Metrics */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t">
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30">
+                  <span className="text-muted-foreground font-medium">Customer Discount vs MRP:</span>
+                  <span className="font-bold text-foreground">
+                    {product.mrp > product.sellingPrice
+                      ? `${Math.round(((product.mrp - product.sellingPrice) / product.mrp) * 1000) / 10}% OFF (Save ${formatCurrency(product.mrp - product.sellingPrice)})`
+                      : "0% (Billed at MRP)"}
+                  </span>
+                </div>
 
-              <div className="p-3 rounded-lg border bg-muted/20">
-                <span className="text-muted-foreground">MRP</span>
-                <p className="text-lg font-bold text-muted-foreground mt-1 line-through">{formatCurrency(product.mrp)}</p>
-              </div>
-
-              <div className="p-3 rounded-lg border bg-muted/20">
-                <span className="text-muted-foreground">Tax Rate (GST)</span>
-                <p className="text-lg font-bold text-foreground mt-1">{product.taxRate}%</p>
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30">
+                  <span className="text-muted-foreground font-medium">Profit Markup over Purchase:</span>
+                  <span className={`font-bold ${product.sellingPrice >= product.purchasePrice ? "text-emerald-600" : "text-red-500"}`}>
+                    {product.purchasePrice > 0
+                      ? `+${Math.round(((product.sellingPrice - product.purchasePrice) / product.purchasePrice) * 1000) / 10}% (+${formatCurrency(product.sellingPrice - product.purchasePrice)})`
+                      : "—"}
+                  </span>
+                </div>
               </div>
             </CardContent>
           </Card>

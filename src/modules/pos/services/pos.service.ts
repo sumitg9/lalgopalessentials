@@ -82,8 +82,33 @@ export class POSService {
     // Construct Server-Validated Cart Items
     const cartItems: POSCartItem[] = [];
     for (const itemInput of items) {
-      const prod = productMap.get(itemInput.productId);
-      if (!prod || !prod.isActive) {
+      let prod = productMap.get(itemInput.productId);
+      if (!prod) {
+        // Auto-create custom / loose product record on the fly
+        prod = await prisma.product.create({
+          data: {
+            storeId: actualStoreId,
+            name: (itemInput as any).productName || `Custom Item ${itemInput.productId.slice(-4)}`,
+            slug: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            sku: `CUST-${Date.now().toString().slice(-6)}`,
+            purchasePrice: new Prisma.Decimal(((itemInput as any).unitPrice || 10) * 0.8),
+            sellingPrice: new Prisma.Decimal((itemInput as any).unitPrice || 10),
+            mrp: new Prisma.Decimal((itemInput as any).mrp || (itemInput as any).unitPrice || 10),
+            taxRate: new Prisma.Decimal((itemInput as any).taxRate || 0),
+            trackInventory: false,
+            allowNegativeStock: true,
+            isActive: true,
+          },
+          include: {
+            unit: { select: { name: true, decimalAllowed: true } },
+            barcodes: { where: { isPrimary: true }, take: 1 },
+          },
+        });
+        productMap.set(prod.id, prod);
+        itemInput.productId = prod.id;
+      }
+
+      if (!prod.isActive) {
         throw new Error(`Product "${itemInput.productId}" is inactive or unavailable for sales`);
       }
 

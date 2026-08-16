@@ -136,7 +136,7 @@ export function StoreSettingsForm({ initialSettings }: StoreSettingsFormProps) {
         </div>
 
         {/* Detailed GST Inputs */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center justify-between">
               <span>Store GSTIN (15-Digit Tax Number)</span>
@@ -147,35 +147,10 @@ export function StoreSettingsForm({ initialSettings }: StoreSettingsFormProps) {
               placeholder="e.g. 19AAAAA0000A1Z5"
               value={formData.gstNumber}
               onChange={(e) => setFormData({ ...formData, gstNumber: e.target.value.toUpperCase() })}
-              className="h-10 text-xs font-mono uppercase"
+              className="h-10 text-xs font-mono uppercase max-w-md"
             />
             <p className="text-[11px] text-muted-foreground">
               Printed in receipt header when GST billing is enabled.
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">
-              Default GST Rate for New Products (%)
-            </label>
-            <div className="flex gap-2">
-              {[0, 5, 12, 18, 28].map((rate) => (
-                <button
-                  key={rate}
-                  type="button"
-                  onClick={() => setFormData({ ...formData, defaultTaxRate: rate })}
-                  className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-colors ${
-                    formData.defaultTaxRate === rate
-                      ? "bg-emerald-600 text-white border-emerald-600"
-                      : "bg-muted/30 hover:bg-muted text-foreground"
-                  }`}
-                >
-                  {rate}%
-                </button>
-              ))}
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Pre-filled tax rate when creating or importing new items.
             </p>
           </div>
         </div>

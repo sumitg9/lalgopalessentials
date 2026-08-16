@@ -4,10 +4,10 @@ import * as React from "react";
 import { useRouter, useParams } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ProductForm } from "@/modules/products/components/ProductForm";
-import { ProductService } from "@/modules/products/services/product.service";
-import { CategoryService } from "@/modules/products/services/category.service";
-import { BrandService } from "@/modules/products/services/brand.service";
-import { UnitService } from "@/modules/products/services/unit.service";
+import { getProductByIdAction, updateProductAction } from "@/modules/products/actions/product.actions";
+import { listCategoriesAction } from "@/modules/products/actions/category.actions";
+import { listBrandsAction } from "@/modules/products/actions/brand.actions";
+import { listUnitsAction } from "@/modules/products/actions/unit.actions";
 import { ProductDetail } from "@/types/product.types";
 import { ProductFormValues } from "@/modules/products/validations/product.schema";
 import { CardSkeleton } from "@/components/ui/skeleton";
@@ -28,24 +28,31 @@ export default function EditProductPage() {
   const userId = "usr_admin";
 
   React.useEffect(() => {
+    if (!id) return;
     Promise.all([
-      ProductService.getProductById(id, storeId),
-      CategoryService.listCategories(storeId),
-      BrandService.listBrands(storeId),
-      UnitService.listUnits(storeId),
-    ]).then(([prod, catList, brandList, unitList]) => {
-      setProduct(prod);
-      setCategories(catList);
-      setBrands(brandList);
-      setUnits(unitList);
-      setIsLoading(false);
-    });
-  }, [id]);
+      getProductByIdAction(id, storeId),
+      listCategoriesAction(storeId),
+      listBrandsAction(storeId),
+      listUnitsAction(storeId),
+    ])
+      .then(([prod, catList, brandList, unitList]) => {
+        setProduct(prod);
+        setCategories(catList || []);
+        setBrands(brandList || []);
+        setUnits(unitList || []);
+      })
+      .catch((_err) => {
+        setProduct(null);
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, [id, storeId]);
 
   const handleSubmit = async (values: ProductFormValues) => {
     setIsSaving(true);
     try {
-      await ProductService.updateProduct(id, storeId, userId, values);
+      await updateProductAction(id, storeId, userId, values);
       router.push(`/products/${id}`);
       router.refresh();
     } catch (err: any) {
@@ -85,9 +92,19 @@ export default function EditProductPage() {
     allowNegativeStock: product.allowNegativeStock,
     hasExpiry: product.hasExpiry,
     isActive: product.isActive,
-    barcode: product.primaryBarcode,
-    variants: product.variants,
-    images: product.images.map((img) => img.url),
+    barcode: product.primaryBarcode && product.primaryBarcode !== "—" ? product.primaryBarcode : "",
+    barcodeType: "CODE128",
+    variants: (product.variants || []).map((v) => ({
+      id: v.id,
+      name: v.name,
+      sku: v.sku,
+      purchasePrice: v.purchasePrice,
+      sellingPrice: v.sellingPrice,
+      mrp: v.mrp,
+      barcode: (v as any).barcode || (v as any).barcodes?.[0] || "",
+      isActive: v.isActive,
+    })),
+    images: (product.images || []).map((img) => img.url),
   };
 
   return (

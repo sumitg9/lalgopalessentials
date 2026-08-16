@@ -15,6 +15,7 @@ interface POSCartPanelProps {
   customerName: string;
   cartDiscount: number;
   enableGst?: boolean;
+  lastAutoSavedAt?: string | null;
   onUpdateQuantity: (productId: string, variantId: string | null | undefined, qty: number) => void;
   onUpdateLineDiscount: (productId: string, variantId: string | null | undefined, discount: number) => void;
   onRemoveItem: (productId: string, variantId: string | null | undefined) => void;
@@ -23,6 +24,7 @@ interface POSCartPanelProps {
   onClearCart: () => void;
   onOpenCheckout: () => void;
   onSelectCustomer: () => void;
+  onAddCustomItem?: () => void;
 }
 
 export function POSCartPanel({
@@ -31,6 +33,7 @@ export function POSCartPanel({
   customerName,
   cartDiscount,
   enableGst = true,
+  lastAutoSavedAt,
   onUpdateQuantity,
   onUpdateLineDiscount,
   onRemoveItem,
@@ -39,6 +42,7 @@ export function POSCartPanel({
   onClearCart,
   onOpenCheckout,
   onSelectCustomer,
+  onAddCustomItem,
 }: POSCartPanelProps) {
   const [editingDiscountId, setEditingDiscountId] = React.useState<string | null>(null);
 
@@ -54,15 +58,35 @@ export function POSCartPanel({
             <User className="h-4 w-4" />
           </div>
           <div>
-            <div className="text-xs font-bold text-foreground">{customerName}</div>
+            <div className="text-xs font-bold text-foreground flex items-center gap-1">
+              <span>{customerName}</span>
+              {lastAutoSavedAt && items.length > 0 && (
+                <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-normal">
+                  (Auto-saved)
+                </span>
+              )}
+            </div>
             <div className="text-[10px] text-muted-foreground">Click to change (F4)</div>
           </div>
         </button>
 
         <div className="flex items-center gap-1.5">
+          {onAddCustomItem && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onAddCustomItem}
+              className="h-7 px-2 text-[11px] font-semibold gap-1 text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/10"
+              title="Add Custom / Loose Item (F6)"
+            >
+              <Plus className="h-3 w-3" /> Custom Item
+            </Button>
+          )}
+
           {!enableGst && (
             <Badge variant="outline" className="text-[10px] bg-muted/50 border-muted text-muted-foreground">
-              Non-GST Bill
+              Non-GST
             </Badge>
           )}
           <Badge variant="outline" className="font-mono text-[10px]">
@@ -74,12 +98,25 @@ export function POSCartPanel({
       {/* Cart Items List */}
       <div className="flex-1 overflow-y-auto divide-y">
         {items.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center p-6 text-center text-muted-foreground space-y-2">
+          <div className="h-full flex flex-col items-center justify-center p-6 text-center text-muted-foreground space-y-3">
             <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
               <Tag className="h-6 w-6 text-muted-foreground/60" />
             </div>
-            <p className="text-xs font-semibold text-foreground">POS Terminal Cart is Empty</p>
-            <p className="text-[11px] text-muted-foreground">Scan product barcode or click catalog items to start billing.</p>
+            <div>
+              <p className="text-xs font-semibold text-foreground">POS Terminal Cart is Empty</p>
+              <p className="text-[11px] text-muted-foreground">Scan product barcode or click catalog items to start billing.</p>
+            </div>
+            {onAddCustomItem && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onAddCustomItem}
+                className="gap-1.5 text-xs font-semibold text-emerald-600"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Loose / Custom Item
+              </Button>
+            )}
           </div>
         ) : (
           items.map((item) => (

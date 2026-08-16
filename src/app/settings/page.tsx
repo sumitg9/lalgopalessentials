@@ -13,7 +13,7 @@ export default async function SettingsPage() {
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       <PageHeader
         title="Store & GST Billing Settings"
-        description="Configure GST billing mode, tax rates, store profile, and POS receipt layout"
+        description="Configure GST billing mode, store profile, and POS receipt layout"
       />
 
       <StoreSettingsForm initialSettings={settings} />

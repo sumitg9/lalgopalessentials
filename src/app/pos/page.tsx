@@ -11,12 +11,14 @@ import { POSCheckoutModal } from "@/modules/pos/components/POSCheckoutModal";
 import { HeldCartModal } from "@/modules/pos/components/HeldCartModal";
 import { RegisterSessionModal } from "@/modules/pos/components/RegisterSessionModal";
 import { ReceiptModal } from "@/modules/pos/components/ReceiptModal";
+import { POSCustomItemModal } from "@/modules/pos/components/POSCustomItemModal";
 import { BarcodeScannerInput } from "@/modules/barcode/components/BarcodeScannerInput";
 import { CameraBarcodeScanner } from "@/modules/barcode/components/CameraBarcodeScanner";
+import { resolveBarcodeAction } from "@/modules/barcode/actions/barcode.actions";
 import { usePOSCart } from "@/modules/pos/hooks/use-pos-cart";
 import { usePOSShortcuts } from "@/modules/pos/hooks/use-pos-shortcuts";
 import { completeSaleAction, getCurrentSessionSummaryAction } from "@/modules/pos/actions/pos.actions";
-import { listProductsAction } from "@/modules/products/actions/product.actions";
+import { listProductsAction, createProductAction } from "@/modules/products/actions/product.actions";
 import { listCategoriesAction } from "@/modules/products/actions/category.actions";
 import { getStoreSettingsAction } from "@/modules/settings/actions/settings.actions";
 import { StoreSettingsData } from "@/modules/settings/services/settings.service";
@@ -44,6 +46,7 @@ export default function POSTerminalPage() {
   const [heldModalOpen, setHeldModalOpen] = React.useState(false);
   const [registerModalOpen, setRegisterModalOpen] = React.useState(false);
   const [cameraScanOpen, setCameraScanOpen] = React.useState(false);
+  const [customItemModalOpen, setCustomItemModalOpen] = React.useState(false);
   const [receiptModalOpen, setReceiptModalOpen] = React.useState(false);
 
   const [sessionSummary, setSessionSummary] = React.useState<RegisterSessionSummary | null>(null);
@@ -298,6 +301,7 @@ export default function POSTerminalPage() {
             customerName={cart.customerName}
             cartDiscount={cart.cartDiscount}
             enableGst={isGstEnabled}
+            lastAutoSavedAt={cart.lastAutoSavedAt}
             onUpdateQuantity={cart.updateQuantity}
             onUpdateLineDiscount={cart.updateLineDiscount}
             onRemoveItem={cart.removeItem}
@@ -305,6 +309,7 @@ export default function POSTerminalPage() {
             onHoldCart={cart.holdCurrentCart}
             onClearCart={cart.clearCart}
             onOpenCheckout={() => setCheckoutModalOpen(true)}
+            onAddCustomItem={() => setCustomItemModalOpen(true)}
             onSelectCustomer={() => {
               const name = prompt("Enter customer name:", cart.customerName);
               if (name) cart.setCustomerName(name);
@@ -314,6 +319,65 @@ export default function POSTerminalPage() {
       </div>
 
       {/* Modals & Dialogs */}
+      <POSCustomItemModal
+        open={customItemModalOpen}
+        onOpenChange={setCustomItemModalOpen}
+        onAddCustomItem={async (item) => {
+          try {
+            const newProd = await createProductAction(storeId, cashierId, {
+              name: item.name,
+              sku: `CUST-${Date.now().toString().slice(-6)}`,
+              sellingPrice: item.price,
+              purchasePrice: item.price * 0.8,
+              mrp: item.price,
+              taxRate: 0,
+              minimumStock: 0,
+              maximumStock: 1000,
+              reorderQuantity: 0,
+              trackInventory: false,
+              allowNegativeStock: true,
+              hasExpiry: false,
+              isActive: true,
+              barcodeType: "CODE128",
+              variants: [],
+              images: [],
+            });
+
+            cart.addItem(
+              {
+                productId: newProd.id,
+                productName: newProd.name,
+                sku: newProd.sku,
+                unitName: item.unitName,
+                decimalAllowed: true,
+                unitPrice: item.price,
+                mrp: item.price,
+                taxRate: 0,
+                availableStock: 9999,
+                allowNegativeStock: true,
+              },
+              item.quantity
+            );
+          } catch (_err) {
+            cart.addItem(
+              {
+                productId: `custom_${Date.now()}`,
+                productName: item.name,
+                sku: `CUST-${Date.now().toString().slice(-4)}`,
+                unitName: item.unitName,
+                decimalAllowed: true,
+                unitPrice: item.price,
+                mrp: item.price,
+                taxRate: 0,
+                availableStock: 9999,
+                allowNegativeStock: true,
+              },
+              item.quantity
+            );
+          }
+        }}
+      />
+
       <POSCheckoutModal
         open={checkoutModalOpen}
         totals={cart.totals}
@@ -341,8 +405,32 @@ export default function POSTerminalPage() {
         <CameraBarcodeScanner
           open={cameraScanOpen}
           onOpenChange={setCameraScanOpen}
-          onDetected={(code) => {
-            setSearchQuery(code);
+          onScan={async (code) => {
+            try {
+              const res = await resolveBarcodeAction(code, storeId, "camera");
+              if (res?.status === "FOUND" && res.product) {
+                cart.addItem({
+                  productId: res.product.id,
+                  productName: res.product.name,
+                  sku: res.product.sku,
+                  barcode: code,
+                  barcodeId: res.barcode?.id,
+                  unitName: res.product.unitName || "PCS",
+                  decimalAllowed: false,
+                  unitPrice: res.product.sellingPrice,
+                  mrp: res.product.mrp,
+                  taxRate: res.product.taxRate,
+                  availableStock: res.inventory?.available || 100,
+                  allowNegativeStock: true,
+                  imageUrl: res.product.imageUrl,
+                });
+                setSearchQuery("");
+              } else {
+                setSearchQuery(code);
+              }
+            } catch (_err) {
+              setSearchQuery(code);
+            }
             setCameraScanOpen(false);
           }}
         />

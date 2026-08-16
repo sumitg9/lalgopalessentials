@@ -23,7 +23,6 @@ export class ProductExportService {
       { header: "Purchase Price (₹)", key: "purchasePrice", width: 18 },
       { header: "Selling Price (₹)", key: "sellingPrice", width: 18 },
       { header: "MRP (₹)", key: "mrp", width: 14 },
-      { header: "Tax Rate (%)", key: "taxRate", width: 12 },
       { header: "Status", key: "status", width: 12 },
       { header: "Last Updated", key: "updatedAt", width: 22 },
     ];
@@ -47,7 +46,6 @@ export class ProductExportService {
         purchasePrice: p.purchasePrice,
         sellingPrice: p.sellingPrice,
         mrp: p.mrp,
-        taxRate: p.taxRate,
         status: p.isActive ? "Active" : "Inactive",
         updatedAt: p.updatedAt,
       });
@@ -70,7 +68,6 @@ export class ProductExportService {
       "Purchase Price",
       "Selling Price",
       "MRP",
-      "Tax Rate",
       "Status",
     ];
 
@@ -84,7 +81,6 @@ export class ProductExportService {
       p.purchasePrice.toFixed(2),
       p.sellingPrice.toFixed(2),
       p.mrp.toFixed(2),
-      p.taxRate.toFixed(2),
       p.isActive ? "Active" : "Inactive",
     ]);
 

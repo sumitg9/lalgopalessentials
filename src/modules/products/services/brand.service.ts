@@ -35,11 +35,12 @@ export class BrandService {
   }
 
   static async createBrand(storeId: string, input: BrandFormValues) {
+    const actualStoreId = await resolveStoreId(storeId);
     const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
     try {
       const existing = await prisma.brand.findUnique({
-        where: { storeId_slug: { storeId, slug } },
+        where: { storeId_slug: { storeId: actualStoreId, slug } },
       });
       if (existing) {
         throw new Error(`Brand "${input.name}" already exists in this store`);
@@ -47,7 +48,7 @@ export class BrandService {
 
       return await prisma.brand.create({
         data: {
-          storeId,
+          storeId: actualStoreId,
           name: input.name,
           slug,
           description: input.description,

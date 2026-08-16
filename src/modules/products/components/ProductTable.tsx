@@ -49,7 +49,7 @@ const DEFAULT_COLUMNS: ColumnVisibilityState = {
   purchasePrice: false,
   sellingPrice: true,
   mrp: true,
-  tax: true,
+  tax: false,
   status: true,
   updatedAt: true,
 };
@@ -184,7 +184,6 @@ export function ProductTable({
                 </TableHead>
               )}
               {columns.mrp && <TableHead className="text-right">MRP</TableHead>}
-              {columns.tax && <TableHead className="text-right">Tax Rate</TableHead>}
               {columns.status && <TableHead className="text-right">Status</TableHead>}
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
@@ -192,13 +191,13 @@ export function ProductTable({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={12} className="py-12">
+                <TableCell colSpan={11} className="py-12">
                   <CenteredLoader label="Loading product catalog..." sublabel="Fetching SKU inventory items from database" />
                 </TableCell>
               </TableRow>
             ) : products.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={12} className="text-center py-12 text-sm text-muted-foreground">
+                <TableCell colSpan={11} className="text-center py-12 text-sm text-muted-foreground">
                   No products found matching the criteria.
                 </TableCell>
               </TableRow>
@@ -236,8 +235,13 @@ export function ProductTable({
                     </TableCell>
                   )}
                   {columns.sellingPrice && (
-                    <TableCell className="text-xs text-right font-bold text-emerald-600">
-                      {formatCurrency(p.sellingPrice)}
+                    <TableCell className="text-xs text-right font-bold text-emerald-600 whitespace-nowrap">
+                      <span>{formatCurrency(p.sellingPrice)}</span>
+                      {p.mrp > p.sellingPrice && (
+                        <span className="ml-1.5 inline-block text-[10px] font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 rounded">
+                          {Math.round(((p.mrp - p.sellingPrice) / p.mrp) * 100)}% OFF
+                        </span>
+                      )}
                     </TableCell>
                   )}
                   {columns.mrp && (
@@ -245,7 +249,6 @@ export function ProductTable({
                       {formatCurrency(p.mrp)}
                     </TableCell>
                   )}
-                  {columns.tax && <TableCell className="text-xs text-right">{p.taxRate}%</TableCell>}
                   {columns.status && (
                     <TableCell className="text-xs text-right">
                       <Badge variant={p.isActive ? "success" : "destructive"}>

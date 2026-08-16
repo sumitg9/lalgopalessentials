@@ -27,11 +27,12 @@ export class UnitService {
   }
 
   static async createUnit(storeId: string, input: UnitFormValues) {
+    const actualStoreId = await resolveStoreId(storeId);
     const shortName = input.shortName.toUpperCase().trim();
 
     try {
       const existing = await prisma.unit.findUnique({
-        where: { storeId_shortName: { storeId, shortName } },
+        where: { storeId_shortName: { storeId: actualStoreId, shortName } },
       });
       if (existing) {
         throw new Error(`Unit code "${shortName}" already exists in this store`);
@@ -39,7 +40,7 @@ export class UnitService {
 
       return await prisma.unit.create({
         data: {
-          storeId,
+          storeId: actualStoreId,
           name: input.name,
           shortName,
           decimalAllowed: input.decimalAllowed,

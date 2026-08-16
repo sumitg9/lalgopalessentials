@@ -22,7 +22,7 @@ export const productSchema = z.object({
   purchasePrice: z.coerce.number().min(0, "Purchase price must be non-negative"),
   sellingPrice: z.coerce.number().min(0, "Selling price must be non-negative"),
   mrp: z.coerce.number().min(0, "MRP must be non-negative"),
-  taxRate: z.coerce.number().min(0, "Tax rate cannot be negative").max(100, "Tax rate cannot exceed 100%"),
+  taxRate: z.coerce.number().min(0, "Tax rate cannot be negative").max(100, "Tax rate cannot exceed 100%").optional().default(0),
   minimumStock: z.coerce.number().min(0, "Minimum stock must be non-negative"),
   maximumStock: z.coerce.number().min(0, "Maximum stock must be non-negative"),
   reorderQuantity: z.coerce.number().min(0, "Reorder quantity must be non-negative"),
