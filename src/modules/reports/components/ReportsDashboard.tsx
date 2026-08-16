@@ -27,6 +27,7 @@ import {
   TaxReportSummary,
   InventoryValuationSummary,
 } from "../services/report.service";
+import { ReportExportModal } from "./ReportExportModal";
 
 interface ReportsDashboardProps {
   sales: SalesReportSummary;
@@ -47,6 +48,8 @@ export function ReportsDashboard({
   onRefresh,
   isLoading = false,
 }: ReportsDashboardProps) {
+  const [exportModalOpen, setExportModalOpen] = React.useState(false);
+
   return (
     <div className="space-y-6">
       {/* Top Action Bar */}
@@ -71,17 +74,33 @@ export function ReportsDashboard({
               Refresh Metrics
             </Button>
           )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setExportModalOpen(true)}
+            className="h-9 gap-1.5 text-xs font-semibold text-emerald-600 border-emerald-600/30 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            Export Data
+          </Button>
+
           <Button
             variant="default"
             size="sm"
-            onClick={() => window.print()}
+            onClick={() => setExportModalOpen(true)}
             className="h-9 gap-1.5 text-xs font-semibold"
           >
             <Download className="h-3.5 w-3.5" />
-            Print Ledger
+            Export & Print Ledger
           </Button>
         </div>
       </div>
+
+      <ReportExportModal
+        open={exportModalOpen}
+        onOpenChange={setExportModalOpen}
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
