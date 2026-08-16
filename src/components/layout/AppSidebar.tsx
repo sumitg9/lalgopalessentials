@@ -124,6 +124,7 @@ const SIDEBAR_SECTIONS: NavSection[] = [
     items: [
       { title: "Users", href: "/users", icon: "UserCheck", requiredPermission: "users.view" },
       { title: "Roles & RBAC", href: "/roles", icon: "Shield", requiredPermission: "roles.view" },
+      { title: "Feature Flags", href: "/settings/features", icon: "SlidersHorizontal", featureKey: "settings", requiredPermission: "settings.view" },
       { title: "Store Settings", href: "/settings", icon: "Settings", featureKey: "settings", requiredPermission: "settings.view" },
       { title: "Audit Logs", href: "/audit-logs", icon: "FileText", requiredPermission: "audit.view" },
     ],

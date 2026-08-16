@@ -1,15 +1,25 @@
-import { features } from "@/config/features.config";
+import { features, resolveCanonicalFeatureKey } from "@/config/features.config";
+import { FEATURE_CATALOG } from "@/modules/features/config/feature-catalog";
 import { FeatureKey, PermissionString, UserSession } from "@/types";
 import { userHasPermission } from "./auth-guards";
 
 /**
  * Checks whether a specific feature module is currently enabled in the application.
+ * Supports both short alias keys ('pos', 'rewards', 'combos') and canonical keys ('pos_terminal', 'loyalty_rewards').
  */
-export function isFeatureEnabled(featureKey: FeatureKey): boolean {
-  if (!(featureKey in features)) {
-    return false;
+export function isFeatureEnabled(featureKey: FeatureKey | string): boolean {
+  // Check short alias mapping
+  if (featureKey in features) {
+    return Boolean(features[featureKey as FeatureKey]);
   }
-  return Boolean(features[featureKey]);
+
+  const canonicalKey = resolveCanonicalFeatureKey(featureKey);
+  const def = FEATURE_CATALOG[canonicalKey];
+  if (def) {
+    return def.defaultEnabled;
+  }
+
+  return true;
 }
 
 /**
@@ -27,7 +37,7 @@ export function hasPermission(
  */
 export function canAccessModule(
   user: UserSession | null | undefined,
-  moduleKey: FeatureKey,
+  moduleKey: FeatureKey | string,
   requiredPermission?: PermissionString | string
 ): boolean {
   if (!isFeatureEnabled(moduleKey)) {
